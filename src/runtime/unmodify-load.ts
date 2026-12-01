@@ -154,6 +154,30 @@ export function removeFromLoad(
     }
   }
 
+  // `locals` goes the same way once nothing reads it: the stock load gets its
+  // user from `requireUser()` and takes no argument at all.
+  const param = fn.getParameters()[0];
+  const binding = param?.getNameNode().asKind(SyntaxKind.ObjectBindingPattern);
+  if (param && binding) {
+    const readsLocals = (
+      fn.getBody()?.getDescendantsOfKind(SyntaxKind.Identifier) ?? []
+    ).some((id) => id.getText() === "locals");
+    const elements = binding.getElements();
+    const kept = elements
+      .filter((el) => readsLocals || el.getName() !== "locals")
+      .map((el) => el.getText());
+    if (kept.length === 0) {
+      param.remove();
+    } else if (kept.length !== elements.length) {
+      const structure = param.getStructure();
+      param.set({
+        name: `{ ${kept.join(", ")} }`,
+        type: structure.type,
+        initializer: structure.initializer,
+      });
+    }
+  }
+
   if (
     fn.isAsync() &&
     (fn.getBody()?.getDescendantsOfKind(SyntaxKind.AwaitExpression).length ??

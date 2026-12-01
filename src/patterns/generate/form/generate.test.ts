@@ -173,7 +173,49 @@ describe("generate form pattern", () => {
       "form: await superValidate(zod4(postSchema))",
     );
     expect(server?.content).not.toContain('owner: "current_user"');
-    expect(server?.content).toContain("owner: locals.pb.authStore.record?.id");
+    // The form is in the protected group, so there is a user: the action says
+    // so with `requireUser()`, first thing, and takes the owner from it.
+    expect(server?.path).toContain("/(app)/");
+    expect(server?.content).toContain(
+      'import { requireUser } from "@velastack/pocketbase/auth";',
+    );
+    expect(server?.content).toMatch(
+      /default: async \([^)]*\) => \{\s*const user = requireUser\(\);/,
+    );
+    expect(server?.content).toContain("owner: user.id");
+    expect(server?.content).not.toContain("authStore.record");
+    expect(result.packages).toContain(spec("@velastack/pocketbase"));
+
+    // In a public route there may be no user, and the owner is whoever is
+    // signed in, if anyone.
+    const open = await generateBase(
+      makeOptions({
+        env: "preview",
+        features: {
+          auth: true,
+          api: false,
+          apiKeys: false,
+          backend: true,
+          i18n: false,
+          teams: false,
+          payments: false,
+          blog: false,
+          contentNegotiation: false,
+          cms: false,
+        },
+        argv: ["post"],
+        input: { route: "(public)/posts/new" },
+      }),
+    );
+    const openServer = open.creates.find((file) =>
+      file.path.endsWith("+page.server.ts"),
+    );
+    expect(openServer?.path).toContain("/(public)/");
+    expect(openServer?.content).toContain(
+      "owner: locals.pb.authStore.record?.id",
+    );
+    expect(openServer?.content).not.toContain("requireUser");
+    expect(open.packages).not.toContain(spec("@velastack/pocketbase"));
 
     const page = result.creates.find((file) =>
       file.path.endsWith("+page.svelte"),

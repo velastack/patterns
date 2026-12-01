@@ -14,7 +14,18 @@ import { modifyAppLayoutServer } from "../../../enable/subscriptions/modifies/mo
 import { modifyNavUser } from "../../../enable/subscriptions/modifies/modify-nav-user";
 
 /** The (app) layout load the velastack-auth baseline ships. */
-const STOCK_LAYOUT_SERVER = `export const load = ({ locals }) => {
+const STOCK_LAYOUT_SERVER = `import { requireUser } from '@velastack/pocketbase/auth';
+
+export const load = () => {
+\tconst user = requireUser();
+\tconst breadcrumbs = [{ title: 'Home', url: '/dashboard' }];
+
+\treturn { user, breadcrumbs };
+};
+`;
+
+/** The same load from before \`requireUser()\`. */
+const LEGACY_LAYOUT_SERVER = `export const load = ({ locals }) => {
 \tconst user = locals.pb.authStore.record!;
 \tconst breadcrumbs = [{ title: 'Home', url: '/dashboard' }];
 
@@ -335,6 +346,28 @@ describe("disable subscriptions modifies (files other patterns edit too)", () =>
         file,
       );
     }
+  });
+
+  it("round-trips a layout load from before requireUser()", async () => {
+    const target = write("+layout.server.ts", LEGACY_LAYOUT_SERVER);
+    modifyAppLayoutServer(target, subsAppLayoutServer);
+    unmodifyAppLayoutServer(target);
+
+    await expect(fs.readFileSync(target, "utf8")).toMatchFormatted(
+      LEGACY_LAYOUT_SERVER,
+      "+layout.server.ts",
+    );
+  });
+
+  it("round-trips the stock layout load back to taking no argument", async () => {
+    const target = write("+layout.server.ts", STOCK_LAYOUT_SERVER);
+    modifyAppLayoutServer(target, subsAppLayoutServer);
+    unmodifyAppLayoutServer(target);
+
+    await expect(fs.readFileSync(target, "utf8")).toMatchFormatted(
+      STOCK_LAYOUT_SERVER,
+      "+layout.server.ts",
+    );
   });
 
   it("leaves files without the subscription alone", () => {

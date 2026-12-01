@@ -4,7 +4,7 @@ import { mergeResults } from "../../../core/util";
 import { generate as generateBase } from "./generate";
 
 const SLUG = "disable-teams" as const;
-const VERSION = "1.1.1";
+const VERSION = "1.1.2";
 const SOURCE = "src/patterns/disable/teams";
 const DOCS = "/disable/teams";
 

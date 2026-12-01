@@ -1,5 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { redirect } from "sveltekit-flash-message/server";
+import { requireUser } from "@velastack/pocketbase/auth";
 
 export const load = async ({ params, locals }) => {
   let invite;
@@ -16,7 +17,7 @@ export const load = async ({ params, locals }) => {
 
 export const actions = {
   default: async ({ locals, params, cookies }) => {
-    const user = locals.pb.authStore.record!;
+    const user = requireUser();
 
     let invite;
     try {

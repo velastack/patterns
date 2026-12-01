@@ -4,6 +4,7 @@ import { setFlash } from "sveltekit-flash-message/server";
 import { profileSchema } from "#lib/schemas/profile.js";
 import { changeEmailSchema } from "#lib/schemas/changeEmail.js";
 import { changePasswordSchema } from "#lib/schemas/changePassword.js";
+import { requireUser } from "@velastack/pocketbase/auth";
 
 export const load = async ({ parent }) => {
   const { user } = await parent();
@@ -24,15 +25,14 @@ export const load = async ({ parent }) => {
 
 export const actions = {
   updateProfile: async ({ locals, request, cookies }) => {
+    const user = requireUser();
     const form = await superValidate(request, zod4(profileSchema));
 
     if (!form.valid) {
       return fail(400, { profileForm: form });
     }
 
-    await locals.pb
-      .collection("users")
-      .update(locals.pb.authStore.record!.id, form.data);
+    await locals.pb.collection("users").update(user.id, form.data);
 
     setFlash(
       { type: "toast", message: "Profile updated successfully." },
@@ -58,18 +58,19 @@ export const actions = {
     return { emailForm: form };
   },
   changePassword: async ({ locals, request, cookies }) => {
+    const user = requireUser();
     const form = await superValidate(request, zod4(changePasswordSchema));
 
     if (!form.valid) {
       return fail(400, { passwordForm: form });
     }
 
-    await locals.admin
-      .collection("users")
-      .update(locals.pb.authStore.record!.id, {
-        password: form.data.password,
-        passwordConfirm: form.data.passwordConfirm,
-      });
+    // As the superuser, so the current password is not asked for: `user` is
+    // who PocketBase says this session is, never who the request says.
+    await locals.admin.collection("users").update(user.id, {
+      password: form.data.password,
+      passwordConfirm: form.data.passwordConfirm,
+    });
 
     setFlash(
       { type: "toast", message: "Password updated successfully." },
@@ -79,7 +80,7 @@ export const actions = {
   },
   resendVerificationEmail: async ({ locals, cookies }) => {
     // Accounts made with a phone number may have no email to verify.
-    const email = locals.pb.authStore.record?.email;
+    const email = requireUser().email;
     if (!email) {
       return fail(400, { message: "Your account has no email." });
     }

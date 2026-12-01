@@ -1,5 +1,7 @@
+import { requireUser } from "@velastack/pocketbase/auth";
+
 export const load = async ({ locals, depends }) => {
-  const user = locals.pb.authStore.record!;
+  const user = requireUser();
   // [!code highlight:3]
   const team = locals.team;
   const teams = await locals.pb.collection("teams").getFullList();

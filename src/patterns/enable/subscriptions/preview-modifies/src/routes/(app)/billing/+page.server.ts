@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import stripe from "#lib/stripe.js";
 import { getStripeCustomerId } from "#lib/server/stripe-customer.js";
+import { requireUser } from "@velastack/pocketbase/auth";
 
 type RecurringInfo = {
   interval: string;
@@ -164,10 +165,7 @@ export const load = async ({ locals, depends, parent }) => {
 };
 
 async function getUserCustomer(locals: App.Locals) {
-  const user = locals.pb.authStore.record;
-  if (!user) {
-    return error(401, "Unauthorized");
-  }
+  const user = requireUser();
   let customerId: string;
   try {
     customerId = await getStripeCustomerId(locals.admin, user);
@@ -206,12 +204,15 @@ async function findUpdatableSubscription(
 
 export const actions = {
   setDefaultPaymentMethod: async ({ locals, request }) => {
+    const user = requireUser();
     const formData = await request.formData();
     const paymentMethodId = formData.get("paymentMethodId") as string;
 
     const customer = await locals.admin
       .collection("stripe_customers")
-      .getFirstListItem(`user.id = "${locals.pb.authStore.record?.id}"`);
+      .getFirstListItem(
+        locals.admin.filter("user.id = {:user}", { user: user.id }),
+      );
 
     if (!customer || !customer.id) {
       return error(400, "Customer not found");
@@ -228,12 +229,15 @@ export const actions = {
     });
   },
   deletePaymentMethod: async ({ locals, request }) => {
+    const user = requireUser();
     const formData = await request.formData();
     const paymentMethodId = formData.get("paymentMethodId") as string;
 
     const customer = await locals.admin
       .collection("stripe_customers")
-      .getFirstListItem(`user.id = "${locals.pb.authStore.record?.id}"`);
+      .getFirstListItem(
+        locals.admin.filter("user.id = {:user}", { user: user.id }),
+      );
 
     const defaultPaymentMethod = customer.default_payment_method;
 
@@ -265,12 +269,10 @@ export const actions = {
     }
   },
   selectPlan: async ({ locals, request }) => {
+    const userId = requireUser().id;
     const formData = await request.formData();
     const priceId = formData.get("priceId") as string;
     if (!priceId) return error(400, "Price ID is required");
-
-    const userId = locals.pb.authStore.record?.id;
-    if (!userId) return error(401, "Unauthorized");
 
     // If an updatable subscription already exists, change its price in place
     // rather than creating a duplicate. Covers switch, resume-to-different-plan,
@@ -303,12 +305,10 @@ export const actions = {
     });
   },
   cancelSubscription: async ({ locals, request }) => {
+    const userId = requireUser().id;
     const formData = await request.formData();
     const subscriptionId = formData.get("subscriptionId") as string;
     if (!subscriptionId) return error(400, "Subscription ID is required");
-
-    const userId = locals.pb.authStore.record?.id;
-    if (!userId) return error(401, "Unauthorized");
 
     // Verify the subscription belongs to this user before touching Stripe.
     try {
@@ -327,12 +327,10 @@ export const actions = {
     });
   },
   resumeSubscription: async ({ locals, request }) => {
+    const userId = requireUser().id;
     const formData = await request.formData();
     const subscriptionId = formData.get("subscriptionId") as string;
     if (!subscriptionId) return error(400, "Subscription ID is required");
-
-    const userId = locals.pb.authStore.record?.id;
-    if (!userId) return error(401, "Unauthorized");
 
     try {
       const record = await locals.admin

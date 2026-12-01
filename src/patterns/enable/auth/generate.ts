@@ -1,6 +1,12 @@
 import { Options, Result } from "../../../core/types";
 import { composeCreates } from "../../../core/util";
-import { FLASH, FORMSNAP, SUPERFORMS, ZOD } from "../../../core/constants";
+import {
+  FLASH,
+  FORMSNAP,
+  SUPERFORMS,
+  VELASTACK_POCKETBASE,
+  ZOD,
+} from "../../../core/constants";
 
 const createsRaw = import.meta.glob<string>("./creates/**", {
   query: "?raw",
@@ -119,7 +125,9 @@ export async function generate(options: Options) {
     components,
     // The minimal template ships these; a static project turned backend
     // does not. Pinned to the template's versions.
-    packages: [FORMSNAP, FLASH, SUPERFORMS, ZOD],
+    // `requireUser` in the generated code is new in this floor of
+    // @velastack/pocketbase: a project on an older release is raised to it.
+    packages: [FORMSNAP, FLASH, SUPERFORMS, ZOD, VELASTACK_POCKETBASE],
     collections,
     collectionPatches: [],
     collectionDrops: [],

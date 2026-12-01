@@ -2,13 +2,18 @@ import fs from "node:fs";
 import dedent from "dedent";
 import { Project, SyntaxKind } from "ts-morph";
 import type { ModifyOutcome } from "../../../../core/types";
-import { formatLikeSource } from "../../../../runtime/ts-morph-helpers";
+import {
+  ensureNamedImport,
+  formatLikeSource,
+} from "../../../../runtime/ts-morph-helpers";
 
 export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
   if (!fs.existsSync(layoutServerPath)) {
     const snippet = dedent`
+      import { requireUser } from "@velastack/pocketbase/auth";
+
       export const load = async ({ locals, depends }) => {
-        const user = locals.pb.authStore.record!;
+        const user = requireUser();
         const team = locals.team;
         const teams = await locals.pb.collection("teams").getFullList();
         depends("app:team");
@@ -92,7 +97,7 @@ export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
       name: "load",
       parameters: [{ name: "{ locals, depends }" }],
       statements: [
-        "const user = locals.pb.authStore.record!;",
+        "const user = requireUser();",
         "const team = locals.team;",
         'const teams = await locals.pb.collection("teams").getFullList();',
         'depends("app:team");',
@@ -101,6 +106,7 @@ export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
         "return { user, team, teams, breadcrumbs };",
       ],
     });
+    ensureNamedImport(sourceFile, "@velastack/pocketbase/auth", "requireUser");
     formatLikeSource(sourceFile);
     sourceFile.saveSync();
     return { status: "success", changed: true };

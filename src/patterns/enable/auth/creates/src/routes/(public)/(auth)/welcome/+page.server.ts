@@ -2,6 +2,7 @@ import { fail, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { welcomeSchema } from "#lib/schemas/welcome.js";
 import { redirect } from "@sveltejs/kit";
+import { requireUser } from "@velastack/pocketbase/auth";
 
 /**
  * Where to go next. Follows only a same-site path (`/x`, not `//host` or
@@ -30,6 +31,7 @@ export const actions = {
     if (!locals.pb.authStore.isValid) {
       redirect(303, "/login");
     }
+    const user = requireUser();
 
     const form = await superValidate(request, zod4(welcomeSchema));
 
@@ -39,7 +41,7 @@ export const actions = {
 
     await locals.pb
       .collection("users")
-      .update(locals.pb.authStore.record!.id, { name: form.data.name.trim() });
+      .update(user.id, { name: form.data.name.trim() });
 
     redirect(303, nextUrl(url));
   },

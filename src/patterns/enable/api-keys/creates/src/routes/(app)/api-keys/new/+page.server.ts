@@ -4,6 +4,7 @@ import { redirect } from "sveltekit-flash-message/server";
 import { apiKeySchema } from "#lib/schemas/apiKey.js";
 import { setPocketbaseErrors } from "@velastack/pocketbase/form";
 import { createApiKey } from "./create-api-key";
+import { requireUser } from "@velastack/pocketbase/auth";
 
 export const load = async () => {
   return { form: await superValidate(zod4(apiKeySchema)) };
@@ -11,6 +12,7 @@ export const load = async () => {
 
 export const actions = {
   default: async ({ locals, request, cookies }) => {
+    const user = requireUser();
     const form = await superValidate(request, zod4(apiKeySchema));
 
     if (!form.valid) {
@@ -22,7 +24,7 @@ export const actions = {
     try {
       apiKey = await createApiKey(
         locals.pb,
-        locals.pb.authStore.record?.id,
+        user.id,
         form.data.label,
       );
     } catch (error) {

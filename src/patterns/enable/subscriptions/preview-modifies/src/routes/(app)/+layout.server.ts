@@ -1,3 +1,5 @@
+import { requireUser } from "@velastack/pocketbase/auth";
+
 // [!code highlight:33]
 async function loadActiveSubscription(locals: App.Locals, userId: string) {
   const subscriptions = await locals.admin
@@ -34,7 +36,7 @@ async function loadActiveSubscription(locals: App.Locals, userId: string) {
 }
 
 export const load = async ({ locals }) => {
-  const user = locals.pb.authStore.record!;
+  const user = requireUser();
   const breadcrumbs = [{ title: "Home", url: "/dashboard" }];
   // [!code highlight:1]
   const subscription = await loadActiveSubscription(locals, user.id);

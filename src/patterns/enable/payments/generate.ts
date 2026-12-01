@@ -12,7 +12,10 @@ import {
   resolveProvider,
 } from "../../../core/providers";
 import { InvalidArgumentError } from "../../../core/errors";
-import { VELASTACK_WHATSAPP } from "../../../core/constants";
+import {
+  VELASTACK_POCKETBASE,
+  VELASTACK_WHATSAPP,
+} from "../../../core/constants";
 import { filesFromGlob } from "../../../core/util";
 
 /**
@@ -211,7 +214,16 @@ export async function generate(
     modifies: [],
     deletes: [],
     components,
-    packages: PACKAGES[provider.id] ?? [],
+    packages: [
+      ...(PACKAGES[provider.id] ?? []),
+      // `requireUser`, where a file written here calls it (Stripe's billing
+      // page does)
+      ...([...creates.values()].some((file) =>
+        file.content.includes("requireUser("),
+      )
+        ? [VELASTACK_POCKETBASE]
+        : []),
+    ],
     collections: [],
     collectionPatches: [],
     collectionDrops: [],
