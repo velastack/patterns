@@ -28,6 +28,22 @@ export function defaultGroup({
   return features.auth ? (groups.app ?? groups.public) : groups.public;
 }
 
+/**
+ * Whether a route is in the group that needs a session (`(app)`), in a
+ * project with auth: `protectedRoutes` covers its pages, form actions and
+ * endpoints. It does not cover a remote function written there, which is why
+ * the generators ask: such a function checks the session itself.
+ */
+export function isProtectedRoute(
+  route: { fileBase: string },
+  { features, routeGroups }: RouteOptions,
+): boolean {
+  const app = (routeGroups ?? { app: APP_DIR }).app;
+  return Boolean(
+    features.auth && app && route.fileBase.split("/").includes(app),
+  );
+}
+
 function routeFileBase(group: string | null, route: string): string {
   return [ROUTES_ROOT, group, route].filter(Boolean).join("/");
 }

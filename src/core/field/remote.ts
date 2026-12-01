@@ -63,3 +63,21 @@ export function renderRemoteField(
     options.native ? NATIVE_STYLE : SHADCN_STYLE,
   ).render(field);
 }
+
+/** The import a generated remote function needs to call `requireUser()`. */
+export const REQUIRE_USER_IMPORT =
+  'import { requireUser } from "@velastack/pocketbase/auth";';
+
+/**
+ * The first lines of a generated remote function in a protected route: the
+ * session check, kept in `user` when the function goes on to use it. Empty
+ * when the route is public.
+ */
+export function requireUserLines(guard: boolean, usesUser: boolean): string {
+  if (!guard) return "";
+  return [
+    "// The folder this file is in protects its pages, not this function: a",
+    "// remote function is an endpoint of its own, so it checks the session.",
+    usesUser ? "const user = requireUser();" : "requireUser();",
+  ].join("\n");
+}

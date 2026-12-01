@@ -1,6 +1,11 @@
 export { parseModel, validateModelName, safeVarName } from "./model";
 
-export { parseRoute, scaffoldFilePaths, scaffoldUrls } from "./route";
+export {
+  isProtectedRoute,
+  parseRoute,
+  scaffoldFilePaths,
+  scaffoldUrls,
+} from "./route";
 
 export {
   parseFields,

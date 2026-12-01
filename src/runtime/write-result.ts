@@ -521,6 +521,64 @@ function readPackageJson(root: string): Record<string, unknown> | null {
   return JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
 }
 
+/**
+ * Packages a project is brought up to, not just given when it has none: what
+ * the generated code imports from them did not exist in earlier releases.
+ * Any other package is left at whatever version the project has, since a
+ * floor in `versions.json` rises every week and a generator should not move
+ * a project's dependencies each time it runs.
+ */
+const FLOOR_ENFORCED = new Set<string>([
+  // `requireUser` in `@velastack/pocketbase/auth` is new in 0.5.3.
+  "@velastack/pocketbase",
+]);
+
+/**
+ * Whether the project has `spec`'s package at a version below the one the
+ * spec starts at, for the packages in `FLOOR_ENFORCED`. The version is the
+ * installed one when there is a `node_modules`, since a range such as
+ * `^0.5.1` says nothing about which release the lockfile holds; without one,
+ * the floor of the range in `package.json`.
+ */
+function isBelowFloor(root: string, spec: string): boolean {
+  const name = packageName(spec);
+  if (!FLOOR_ENFORCED.has(name)) return false;
+  const wanted = rangeFloor(spec.slice(name.length + 1));
+  if (!wanted) return false;
+
+  let have: number[] | null = null;
+  const installedManifest = path.join(
+    root,
+    "node_modules",
+    ...name.split("/"),
+    "package.json",
+  );
+  if (existsSync(installedManifest)) {
+    try {
+      const { version } = JSON.parse(readFileSync(installedManifest, "utf8"));
+      have = typeof version === "string" ? rangeFloor(version) : null;
+    } catch {
+      have = null;
+    }
+  } else {
+    const manifest = JSON.parse(
+      readFileSync(path.join(root, "package.json"), "utf8"),
+    ) as Record<string, Record<string, string> | undefined>;
+    const range = [
+      "dependencies",
+      "devDependencies",
+      "optionalDependencies",
+      "peerDependencies",
+    ]
+      .map((block) => manifest[block]?.[name])
+      .find((value) => typeof value === "string");
+    have = range ? rangeFloor(range) : null;
+  }
+  // Something that is not a plain version (a workspace or git dependency) is
+  // the project's own business.
+  return have !== null && compareFloors(have, wanted) < 0;
+}
+
 async function installPackages(
   root: string,
   packages: string[],
@@ -533,7 +591,7 @@ async function installPackages(
 
   const installed = installedPackagesFromProject(root);
   const toInstall = [...new Set(packages)].filter(
-    (pkg) => !installed.has(packageName(pkg)),
+    (pkg) => !installed.has(packageName(pkg)) || isBelowFloor(root, pkg),
   );
   if (toInstall.length === 0) {
     return [];

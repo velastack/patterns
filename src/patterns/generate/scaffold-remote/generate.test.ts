@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { compile } from "svelte/compiler";
 import type { Options } from "../../../core/types";
 import { generate as generateBase } from "./generate";
+import { spec } from "../../../core/versions";
 
 vi.mock("../../../parse/env.preview", () => {
   return {
@@ -132,9 +133,20 @@ describe("generate scaffold-remote pattern", () => {
     expect(newRemote?.content).toContain(
       "export const createContactForm = form(contactSchema,",
     );
+    // In the protected group, each remote function checks the session itself.
     expect(newRemote?.content).toContain(
-      "owner: locals.pb.authStore.record?.id",
+      'import { requireUser } from "@velastack/pocketbase/auth";',
     );
+    expect(newRemote?.content).toContain("const user = requireUser();");
+    expect(newRemote?.content).toContain("owner: user.id");
+    expect(newRemote?.content).not.toContain("authStore.record");
+    expect(editRemote?.content).toContain(
+      'import { requireUser } from "@velastack/pocketbase/auth";',
+    );
+    expect(editRemote?.content).toMatch(
+      /async \(data\) => \{[^;]*requireUser\(\);/,
+    );
+    expect(result.packages).toContain(spec("@velastack/pocketbase"));
     expect(newRemote?.content).toContain(
       'locals.pb.collection("contacts").create(',
     );
@@ -543,6 +555,7 @@ describe("generate scaffold-remote pattern", () => {
       await expect(editRemote).toMatchFormatted(
         `import { form, getRequestEvent } from "$app/server";
         import { error, redirect } from "@sveltejs/kit";
+        import { requireUser } from "@velastack/pocketbase/auth";
         import { noteSchema } from "#lib/schemas/note.js";
 
         // A stored file stays unless a new one is chosen, so the edit form does
@@ -552,6 +565,9 @@ describe("generate scaffold-remote pattern", () => {
         });
 
         export const updateNoteForm = form(updateNoteSchema, async (data) => {
+          // The folder this file is in protects its pages, not this function: a
+          // remote function is an endpoint of its own, so it checks the session.
+          requireUser();
           const { locals } = getRequestEvent();
           const { id, collectionId, cover, doc, pin, ...rest } = data;
           if (!id) error(400, "id is required");
@@ -566,6 +582,42 @@ describe("generate scaffold-remote pattern", () => {
         });`,
         "form.remote.ts",
       );
+    });
+
+    it("leaves the session check out of a form in a public route", async () => {
+      // A form anyone may post has no user to require.
+      const result = await generateBase(
+        makeOptions({
+          env: "preview",
+          features: withAuth,
+          argv: ["note", "title:text!"],
+          input: { route: "(public)/notes" },
+        }),
+      );
+      const remotes = result.creates.filter((entry) =>
+        entry.path.endsWith("form.remote.ts"),
+      );
+
+      expect(remotes).toHaveLength(2);
+      for (const remote of remotes) {
+        expect(remote.path).toContain("/(public)/");
+        expect(remote.content).not.toContain("requireUser");
+      }
+      expect(result.packages).not.toContain(spec("@velastack/pocketbase"));
+    });
+
+    it("leaves the session check out of a project without auth", async () => {
+      const result = await generateBase(
+        makeOptions({
+          env: "preview",
+          features: { ...withAuth, auth: false },
+          argv: ["note", "title:text!"],
+        }),
+      );
+
+      for (const entry of result.creates) {
+        expect(entry.content).not.toContain("requireUser");
+      }
     });
 
     it("keeps the plain update when nothing needs guarding", async () => {
