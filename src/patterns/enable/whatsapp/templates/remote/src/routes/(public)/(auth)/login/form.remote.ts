@@ -1,6 +1,7 @@
 import { form, getRequestEvent } from "$app/server";
 import { redirect } from "@sveltejs/kit";
 import { dev } from "$app/env";
+import { getTokenPayload } from "pocketbase-sveltekit";
 import { loginSchema } from "#lib/schemas/login.js";
 import { requestWhatsAppOTP } from "#lib/server/whatsapp.js";
 
@@ -43,6 +44,9 @@ export const loginForm = form(loginSchema, async (data) => {
         .collection("users")
         .authWithPassword(data.email ?? "", data.password ?? "");
     } catch (err: any) {
+      // A wrong email or password is a 400. Anything else is not the
+      // visitor's doing, and the page alone would not tell them apart.
+      if (err.status !== 400) console.error("Failed to sign in:", err);
       return {
         message: (err.response?.message as string) ?? "Failed to authenticate.",
       };
@@ -56,7 +60,9 @@ export const loginForm = form(loginSchema, async (data) => {
     httpOnly: true,
     sameSite: "lax",
     secure: !dev,
-    maxAge: 60 * 60 * 24 * 30,
+    // The cookie goes when its token does: PocketBase turns away every
+    // request that carries an expired token, sign-in included.
+    expires: new Date(getTokenPayload(locals.pb.authStore.token).exp * 1000),
   });
 
   redirect(303, redirectUrl);

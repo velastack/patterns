@@ -49,15 +49,35 @@ const STOCK = {
   ),
 };
 
-/** The pages enable-auth 1.1 wrote, before signup had a one-time code. */
-const LEGACY = raw(
+/**
+ * Pages as earlier releases wrote them, in a directory named for the last
+ * release that did: a project still has them until it runs the pattern again.
+ * `auth-1.1` is signup before it had a one-time code. `auth-1.3` and
+ * `whatsapp-1.0` gave the session cookie thirty days, which outlived its token.
+ */
+const ORIGINALS = raw(
   import.meta.glob<string>("../originals/**", {
     query: "?raw",
     import: "default",
     eager: true,
   }),
-  "../originals/auth-1.1/",
+  "../originals/",
 );
+
+/** The files of every earlier release of `pattern`, each keyed like `TEMPLATES`. */
+function earlier(pattern: "auth" | "whatsapp"): Record<string, string>[] {
+  const releases = new Map<string, Record<string, string>>();
+  for (const [key, content] of Object.entries(ORIGINALS)) {
+    const release = key.slice(0, key.indexOf("/"));
+    if (!release.startsWith(`${pattern}-`)) continue;
+    const files = releases.get(release) ?? {};
+    files[key.slice(release.length + 1)] = content;
+    releases.set(release, files);
+  }
+  return [...releases.values()];
+}
+
+const LEGACY = { stock: earlier("auth"), whatsapp: earlier("whatsapp") };
 
 const TEMPLATES = raw(
   import.meta.glob<string>("../templates/**", {
@@ -116,9 +136,10 @@ function stock(shape: Shape, rel: string): string | undefined {
 }
 
 /**
- * Every stock version of `rel` paired with its WhatsApp version: the current
- * and the legacy original of each shape on `enable`, and the WhatsApp version
- * paired with the current stock one on `disable`.
+ * Every version of `rel` the swap starts from, paired with what it becomes:
+ * the stock page, current or from an earlier release, and the WhatsApp one on
+ * `enable`; the WhatsApp page, current or earlier, and the current stock one
+ * on `disable`.
  */
 export function candidatesFor(
   mode: Mode,
@@ -131,16 +152,15 @@ export function candidatesFor(
     const whatsapp = pick(TEMPLATES, shape, rel);
     const current = stock(shape, rel);
     if (!whatsapp || !current) continue;
-    if (direction === "disable") {
-      if (!seen.has(whatsapp))
-        candidates.push({ original: whatsapp, template: current });
-      seen.add(whatsapp);
-      continue;
-    }
-    for (const original of [current, pick(LEGACY, shape, rel)]) {
+    const [from, to, legacy] =
+      direction === "enable"
+        ? [current, whatsapp, LEGACY.stock]
+        : [whatsapp, current, LEGACY.whatsapp];
+    const originals = [from, ...legacy.map((files) => pick(files, shape, rel))];
+    for (const original of originals) {
       if (!original || seen.has(original)) continue;
       seen.add(original);
-      candidates.push({ original, template: whatsapp });
+      candidates.push({ original, template: to });
     }
   }
   return candidates;

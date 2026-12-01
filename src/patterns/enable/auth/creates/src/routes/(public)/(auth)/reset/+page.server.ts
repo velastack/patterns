@@ -20,7 +20,22 @@ export const actions = {
       return fail(400, { form });
     }
 
-    await locals.pb.collection("users").requestPasswordReset(form.data.email);
+    try {
+      await locals.pb.collection("users").requestPasswordReset(form.data.email);
+    } catch (error) {
+      // PocketBase accepts any email, with an account or not, so a failure
+      // here is not the visitor's doing: log it and say so, not a 500.
+      console.error("Failed to request a password reset:", error);
+      setFlash(
+        {
+          type: "toast",
+          message: "We could not send the reset link. Try again in a moment.",
+        },
+        cookies,
+      );
+      return fail(400, { form });
+    }
+
     setFlash(
       {
         type: "toast",

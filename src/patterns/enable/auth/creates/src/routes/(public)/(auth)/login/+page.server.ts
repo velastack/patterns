@@ -3,6 +3,7 @@ import { zod4 } from "sveltekit-superforms/adapters";
 import { loginSchema } from "#lib/schemas/login.js";
 import { redirect } from "@sveltejs/kit";
 import { dev } from "$app/env";
+import { getTokenPayload } from "pocketbase-sveltekit";
 
 export const load = async ({ locals }) => {
   if (locals.pb.authStore.isValid) {
@@ -51,6 +52,9 @@ export const actions = {
           .collection("users")
           .authWithPassword(form.data.email, form.data.password);
       } catch (error: any) {
+        // A wrong email or password is a 400. Anything else is not the
+        // visitor's doing, and the page alone would not tell them apart.
+        if (error.status !== 400) console.error("Failed to sign in:", error);
         return message(
           form,
           { type: "error", text: error.response.message },
@@ -66,7 +70,9 @@ export const actions = {
       httpOnly: true,
       sameSite: "lax",
       secure: !dev,
-      maxAge: 60 * 60 * 24 * 30,
+      // The cookie goes when its token does: PocketBase turns away every
+      // request that carries an expired token, sign-in included.
+      expires: new Date(getTokenPayload(locals.pb.authStore.token).exp * 1000),
     });
 
     redirect(303, redirectUrl);

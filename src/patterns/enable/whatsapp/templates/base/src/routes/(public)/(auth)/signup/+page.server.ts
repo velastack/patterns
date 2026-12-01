@@ -4,6 +4,7 @@ import { zod4 } from "sveltekit-superforms/adapters";
 import { setFlash } from "sveltekit-flash-message/server";
 import { setPocketbaseErrors } from "@velastack/pocketbase/form";
 import { dev } from "$app/env";
+import { getTokenPayload } from "pocketbase-sveltekit";
 import { signupSchema } from "#lib/schemas/signup.js";
 import {
   requestWhatsAppOTP,
@@ -152,7 +153,9 @@ export const actions = {
       httpOnly: true,
       sameSite: "lax",
       secure: !dev,
-      maxAge: 60 * 60 * 24 * 30,
+      // The cookie goes when its token does: PocketBase turns away every
+      // request that carries an expired token, sign-in included.
+      expires: new Date(getTokenPayload(locals.pb.authStore.token).exp * 1000),
     });
 
     setFlash(
