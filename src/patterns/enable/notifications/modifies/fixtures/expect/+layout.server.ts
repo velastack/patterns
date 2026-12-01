@@ -1,10 +1,14 @@
+import { requireUser } from "@velastack/pocketbase/auth";
+
 export const load = async ({ locals, depends }) => {
-  const user = locals.pb.authStore.record!;
+  const user = requireUser();
   const breadcrumbs = [{ title: "Home", url: "/dashboard" }];
   const notificationsList = await locals.pb
     .collection("notifications")
     .getList(1, 5, {
-      filter: `user = "${locals.pb.authStore.record!.id}" && read = false`,
+      filter: locals.pb.filter("user = {:user} && read = false", {
+        user: user.id,
+      }),
       sort: "-created",
     });
   const notifications = {

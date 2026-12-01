@@ -34,7 +34,18 @@ const strip = (source: string) =>
     );
 
 /** The (app) layout load the velastack-auth baseline ships. */
-const STOCK_LAYOUT_SERVER = `export const load = ({ locals }) => {
+const STOCK_LAYOUT_SERVER = `import { requireUser } from '@velastack/pocketbase/auth';
+
+export const load = () => {
+\tconst user = requireUser();
+\tconst breadcrumbs = [{ title: 'Home', url: '/dashboard' }];
+
+\treturn { user, breadcrumbs };
+};
+`;
+
+/** The same load from before \`requireUser()\`. */
+const LEGACY_LAYOUT_SERVER = `export const load = ({ locals }) => {
 \tconst user = locals.pb.authStore.record!;
 \tconst breadcrumbs = [{ title: 'Home', url: '/dashboard' }];
 
@@ -219,6 +230,30 @@ describe("subscriptions modifies (files other patterns edit too)", () => {
     await expect(fs.readFileSync(target, "utf8")).toMatchFormatted(
       strip(appLayoutServerTemplate),
       "+layout.server.ts",
+    );
+  });
+
+  it("adds it to a load from before requireUser(), which has its locals already", () => {
+    const target = write("+layout.server.ts", LEGACY_LAYOUT_SERVER);
+    expect(modifyAppLayoutServer(target, appLayoutServerTemplate)).toEqual({
+      status: "success",
+      changed: true,
+    });
+    const modified = fs.readFileSync(target, "utf8");
+    expect(modified).toContain("export const load = async ({ locals }) => {");
+    expect(modified).toContain("const user = locals.pb.authStore.record!;");
+    expect(modified).toContain(
+      "const subscription = await loadActiveSubscription(locals, user.id);",
+    );
+    expect(modified).not.toContain("requireUser");
+  });
+
+  it("gives the stock load, which takes no argument, the locals the call needs", () => {
+    const target = write("+layout.server.ts", STOCK_LAYOUT_SERVER);
+    modifyAppLayoutServer(target, appLayoutServerTemplate);
+
+    expect(fs.readFileSync(target, "utf8")).toContain(
+      "export const load = async ({ locals }) => {",
     );
   });
 

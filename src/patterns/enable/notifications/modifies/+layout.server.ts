@@ -2,13 +2,23 @@ import fs from "node:fs";
 import dedent from "dedent";
 import { Project, SyntaxKind } from "ts-morph";
 import type { ModifyOutcome } from "../../../../core/types";
-import { formatLikeSource } from "../../../../runtime/ts-morph-helpers";
+import {
+  ensureNamedImport,
+  formatLikeSource,
+} from "../../../../runtime/ts-morph-helpers";
+
+const AUTH_MODULE = "@velastack/pocketbase/auth";
+
+/** For a load that has no `user` yet: the stock (app) layout declares one. */
+const USER_STATEMENT = "const user = requireUser();";
 
 const FETCH_STATEMENT = dedent`
   const notificationsList = await locals.pb
     .collection("notifications")
     .getList(1, 5, {
-      filter: \`user = "\${locals.pb.authStore.record!.id}" && read = false\`,
+      filter: locals.pb.filter("user = {:user} && read = false", {
+        user: user.id,
+      }),
       sort: "-created",
     });
 `;
@@ -21,7 +31,10 @@ const DEPENDS_STATEMENT = 'depends("app:notifications");';
 export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
   if (!fs.existsSync(layoutServerPath)) {
     const snippet = dedent`
+      import { requireUser } from "${AUTH_MODULE}";
+
       export const load = async ({ locals, depends }) => {
+        ${USER_STATEMENT}
         ${FETCH_STATEMENT}
         ${NOTIFICATIONS_STATEMENT}
         ${DEPENDS_STATEMENT}
@@ -95,12 +108,14 @@ export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
       name: "load",
       parameters: [{ name: "{ locals, depends }" }],
       statements: [
+        USER_STATEMENT,
         FETCH_STATEMENT,
         NOTIFICATIONS_STATEMENT,
         DEPENDS_STATEMENT,
         "return { notifications };",
       ],
     });
+    ensureNamedImport(sourceFile, AUTH_MODULE, "requireUser");
     formatLikeSource(sourceFile);
     sourceFile.saveSync();
     return { status: "success", changed: true };
@@ -191,10 +206,19 @@ export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
     const hasNotificationsList = declaresVar("notificationsList");
     const hasNotifications = declaresVar("notifications");
 
-    const returnIdx = statements.findIndex(
+    // The query filters on `user.id`. A load written by enable-auth has the
+    // user already, by either name for it (`requireUser()` now,
+    // `locals.pb.authStore.record!` before); any other gets it first.
+    if (!hasNotificationsList && !declaresVar("user")) {
+      blockBody.insertStatements(0, USER_STATEMENT);
+      ensureNamedImport(sourceFile, AUTH_MODULE, "requireUser");
+    }
+
+    const current = blockBody.getStatements();
+    const returnIdx = current.findIndex(
       (s) => s.getKind() === SyntaxKind.ReturnStatement,
     );
-    let insertAt = returnIdx >= 0 ? returnIdx : statements.length;
+    let insertAt = returnIdx >= 0 ? returnIdx : current.length;
 
     if (!hasNotificationsList) {
       blockBody.insertStatements(insertAt, FETCH_STATEMENT);

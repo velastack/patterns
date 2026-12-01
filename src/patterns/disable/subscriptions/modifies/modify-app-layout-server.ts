@@ -3,6 +3,7 @@ import { Project, QuoteKind } from "ts-morph";
 import type { ModifyOutcome } from "../../../../core/types";
 import { removeFromLoad } from "../../../../runtime/unmodify-load";
 import {
+  ensureBlankLineAfterImports,
   formatLikeSource,
   removeTopLevelStatementByIdentifier,
 } from "../../../../runtime/ts-morph-helpers";
@@ -34,6 +35,8 @@ export function unmodifyAppLayoutServer(filePath: string): ModifyOutcome {
   const sf = project.addSourceFileAtPath(filePath);
   removeTopLevelStatementByIdentifier(sf, "loadActiveSubscription");
   formatLikeSource(sf);
+  // The helper sat between the import and `load`.
+  ensureBlankLineAfterImports(sf);
   sf.saveSync();
 
   return {

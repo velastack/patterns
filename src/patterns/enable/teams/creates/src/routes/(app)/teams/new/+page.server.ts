@@ -3,6 +3,7 @@ import { zod4 } from "sveltekit-superforms/adapters";
 import { teamSchema } from "#lib/schemas/team.js";
 import { redirect } from "sveltekit-flash-message/server";
 import { setPocketbaseErrors } from "@velastack/pocketbase/form";
+import { requireUser } from "@velastack/pocketbase/auth";
 
 export const load = async () => {
   const form = await superValidate(zod4(teamSchema));
@@ -11,7 +12,7 @@ export const load = async () => {
 
 export const actions = {
   default: async ({ locals, request, cookies }) => {
-    const user = locals.pb.authStore.record!;
+    const user = requireUser();
     const form = await superValidate(request, zod4(teamSchema));
 
     if (!form.valid) {

@@ -164,9 +164,18 @@ describe("generate scaffold pattern", () => {
       "await superValidate(zod4(contactSchema))",
     );
     expect(newServer?.content).not.toContain('owner: "current_user"');
+    // In the protected group there is a user: the action says so with
+    // `requireUser()`, first thing, and takes the owner from it.
+    expect(newServer?.path).toContain("/(app)/");
     expect(newServer?.content).toContain(
-      "owner: locals.pb.authStore.record?.id",
+      'import { requireUser } from "@velastack/pocketbase/auth";',
     );
+    expect(newServer?.content).toMatch(
+      /default: async \([^)]*\) => \{\s*const user = requireUser\(\);/,
+    );
+    expect(newServer?.content).toContain("owner: user.id");
+    expect(newServer?.content).not.toContain("authStore.record");
+    expect(result.packages).toContain(spec("@velastack/pocketbase"));
     expect(editServer?.content).toContain("owner: contact.owner");
 
     const editPage = result.creates.find((file) =>
@@ -457,9 +466,12 @@ describe("generate scaffold pattern", () => {
       result.creates.find((file) => file.path.endsWith(suffix))?.content ?? "";
 
     expect(result.components).toEqual([]);
+    // No table library without shadcn-svelte. The floor of
+    // @velastack/pocketbase is there for `requireUser` in the new page.
     expect(result.packages).toEqual([
       spec("sveltekit-superforms"),
       spec("zod"),
+      spec("@velastack/pocketbase"),
     ]);
     for (const suffix of [
       "/contacts/+page.svelte",
@@ -509,9 +521,7 @@ describe("generate scaffold pattern", () => {
     );
 
     // The server side is the same as the shadcn scaffold's.
-    expect(page("/contacts/new/+page.server.ts")).toContain(
-      "owner: locals.pb.authStore.record?.id",
-    );
+    expect(page("/contacts/new/+page.server.ts")).toContain("owner: user.id");
   });
 
   it("interpolates dynamic params in plain links", async () => {

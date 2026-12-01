@@ -17,7 +17,11 @@ const appLayoutTestCases = [
   "no-header-layout.svelte",
 ] as const;
 
-const layoutServerCases = ["+layout.server.ts"] as const;
+const layoutServerCases = [
+  "+layout.server.ts",
+  // As enable-auth wrote it before `requireUser()`: `record!` and `locals`.
+  "legacy-+layout.server.ts",
+] as const;
 
 describe("modifyAppLayout", () => {
   beforeEach(() => {

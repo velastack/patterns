@@ -1,9 +1,10 @@
 import { fail } from '@sveltejs/kit';
+import { requireUser } from '@velastack/pocketbase/auth';
 
 export const load = async ({ locals }) => {
-	const userId = locals.pb.authStore.record!.id;
+	const user = requireUser();
 	const items = await locals.pb.collection('notifications').getFullList({
-		filter: `user = "${userId}"`,
+		filter: locals.pb.filter('user = {:user}', { user: user.id }),
 		sort: '-created',
 		requestKey: 'notifications'
 	});
@@ -24,9 +25,9 @@ export const actions = {
 		return { success: true };
 	},
 	markAllRead: async ({ locals }) => {
-		const userId = locals.pb.authStore.record!.id;
+		const user = requireUser();
 		const unread = await locals.pb.collection('notifications').getFullList({
-			filter: `user = "${userId}" && read = false`
+			filter: locals.pb.filter('user = {:user} && read = false', { user: user.id })
 		});
 		for (const n of unread) {
 			await locals.pb.collection('notifications').update(n.id, { read: true });

@@ -16,8 +16,14 @@ import {
   usesConstraints,
 } from "../../../core/field/plain";
 import { resolveUi } from "../../../core/field/ui";
-import { SUPERFORMS, ZOD } from "../../../core/constants";
-import { parseRoute, type Field, type Model } from "../../../parse";
+import { SUPERFORMS, VELASTACK_POCKETBASE, ZOD } from "../../../core/constants";
+import { REQUIRE_USER_IMPORT } from "../../../core/field/remote";
+import {
+  isProtectedRoute,
+  parseRoute,
+  type Field,
+  type Model,
+} from "../../../parse";
 import { generateFormServerTestSnippet } from "../../../core/tests";
 import {
   generateSchemaSnippet,
@@ -278,6 +284,7 @@ function createServerSnippet(
   pb: string,
   authMode: boolean,
   flash: boolean,
+  guard: boolean,
 ): string {
   const withFiles = hasFiles(fields);
   const relations = relationLoad(fields, pb);
@@ -290,8 +297,13 @@ function createServerSnippet(
     : `return message(form, "${model.displayName} created");`;
   const { currentUserField, currentTeamField } = injectables;
   const injections: string[] = [];
+  // The record's owner is the signed-in user. In the protected group there
+  // is one, and `requireUser()` says so; a public form may have none.
+  const usesUser = guard && authMode && Boolean(currentUserField);
   if (authMode && currentUserField) {
-    injections.push(`${currentUserField.name}: locals.pb.authStore.record?.id`);
+    injections.push(
+      `${currentUserField.name}: ${usesUser ? "user.id" : "locals.pb.authStore.record?.id"}`,
+    );
   }
   if (currentTeamField) {
     injections.push(`${currentTeamField.name}: locals.team`);
@@ -312,6 +324,7 @@ function createServerSnippet(
     import { zod4 } from "sveltekit-superforms/adapters";
     import { setPocketbaseErrors } from "@velastack/pocketbase/form";
     ${flash ? 'import { setFlash } from "sveltekit-flash-message/server";' : ""}
+    ${usesUser ? REQUIRE_USER_IMPORT : ""}
     import { ${model.schemaName} } from "#lib/schemas/${model.name}.js";
 
     export const load = async (${relations.args}) => {
@@ -321,6 +334,7 @@ function createServerSnippet(
 
     export const actions = {
       default: async ({ locals, request${flash ? ", cookies" : ""} }) => {
+        ${usesUser ? "const user = requireUser();" : ""}
         const form = await superValidate(request, zod4(${model.schemaName}));
 
         if (!form.valid) {
@@ -356,6 +370,7 @@ export async function generate(options: Options) {
   const { model, fields, shouldCreateCollection, collections } =
     await resolveInputFields(options, modelPath, fieldDefs);
   const route = parseRoute(options.input.route, model, options, "form");
+  const guard = isProtectedRoute(route, options);
   const ui = resolveUi(options);
   const flash = options.input.flash ?? true;
   const serverTests = options.input.serverTests ?? true;
@@ -384,6 +399,7 @@ export async function generate(options: Options) {
         pbInstance(options),
         options.features.auth,
         flash,
+        guard,
       )
     : genericServerSnippet(model, uiFields, pbInstance(options), flash);
 
@@ -428,7 +444,17 @@ export async function generate(options: Options) {
     modifies: [],
     deletes: [],
     components,
-    packages: [SUPERFORMS, ZOD],
+    packages: [
+      SUPERFORMS,
+      ZOD,
+      // `requireUser` in the action
+      ...(createMode &&
+      guard &&
+      options.features.auth &&
+      injectables.currentUserField
+        ? [VELASTACK_POCKETBASE]
+        : []),
+    ],
     collections: [],
     collectionPatches: [],
     collectionDrops: [],

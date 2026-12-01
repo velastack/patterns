@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import stripe from "#lib/stripe.js";
 import { getStripeCustomerId } from "#lib/server/stripe-customer.js";
+import { requireUser } from "@velastack/pocketbase/auth";
 
 export const load = async ({ locals, depends, parent }) => {
   const { user } = await parent();
@@ -46,12 +47,15 @@ export const load = async ({ locals, depends, parent }) => {
 
 export const actions = {
   setDefaultPaymentMethod: async ({ locals, request }) => {
+    const user = requireUser();
     const formData = await request.formData();
     const paymentMethodId = formData.get("paymentMethodId") as string;
 
     const customer = await locals.admin
       .collection("stripe_customers")
-      .getFirstListItem(`user.id = "${locals.pb.authStore.record?.id}"`);
+      .getFirstListItem(
+        locals.admin.filter("user.id = {:user}", { user: user.id }),
+      );
 
     if (!customer || !customer.id) {
       return error(400, "Customer not found");
@@ -68,12 +72,15 @@ export const actions = {
     });
   },
   deletePaymentMethod: async ({ locals, request }) => {
+    const user = requireUser();
     const formData = await request.formData();
     const paymentMethodId = formData.get("paymentMethodId") as string;
 
     const customer = await locals.admin
       .collection("stripe_customers")
-      .getFirstListItem(`user.id = "${locals.pb.authStore.record?.id}"`);
+      .getFirstListItem(
+        locals.admin.filter("user.id = {:user}", { user: user.id }),
+      );
 
     const defaultPaymentMethod = customer.default_payment_method;
 

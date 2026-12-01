@@ -5,7 +5,7 @@ import { generate as generateBase } from "./generate";
 import { generate as generatePreview } from "./generate.preview";
 
 const SLUG = "enable-notifications" as const;
-const VERSION = "1.1.1";
+const VERSION = "1.2.0";
 const SOURCE = "src/patterns/enable/notifications";
 const DOCS = "/enable/notifications";
 

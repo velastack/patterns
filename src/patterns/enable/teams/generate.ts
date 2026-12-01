@@ -1,5 +1,6 @@
 import type { Options, Result } from "../../../core/types";
 import { appRelativePath, languageFromPath } from "../../../core/util";
+import { VELASTACK_POCKETBASE } from "../../../core/constants";
 
 const createsRaw = import.meta.glob<string>("./creates/**", {
   query: "?raw",
@@ -39,7 +40,9 @@ export async function generate(_options: Options) {
       "select",
       "dropdown-menu",
     ],
-    packages: [],
+    // `requireUser` in the generated code is new in this floor of
+    // @velastack/pocketbase: a project on an older release is raised to it.
+    packages: [VELASTACK_POCKETBASE],
     collections: [],
     collectionPatches: [],
     collectionDrops: [],

@@ -1,6 +1,7 @@
 import type { CollectionSpec, Options, Result } from "../../../core/types";
 import { appRelativePath, languageFromPath } from "../../../core/util";
 import { spec } from "../../../core/versions";
+import { VELASTACK_POCKETBASE } from "../../../core/constants";
 
 const createsRaw = import.meta.glob<string>("./creates/**", {
   query: "?raw",
@@ -73,7 +74,9 @@ export async function generate(_options: Options) {
     // `form`: the new-key page is a superforms page. Auth's own pages bring
     // the component in, but `enable auth --remote` has none.
     components: ["alert-dialog", "button", "badge", "form"],
-    packages: [spec("@types/node")],
+    // `requireUser` in the generated code is new in this floor of
+    // @velastack/pocketbase: a project on an older release is raised to it.
+    packages: [spec("@types/node"), VELASTACK_POCKETBASE],
     collections: [apiKeysCollection],
     collectionPatches: [],
     collectionDrops: [],

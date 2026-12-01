@@ -1,9 +1,16 @@
 import dedent from "dedent";
 import type { Component, File, Options, Result } from "../../../core/types";
-import { SUPERFORMS, TANSTACK_TABLE_CORE, ZOD } from "../../../core/constants";
+import {
+  SUPERFORMS,
+  TANSTACK_TABLE_CORE,
+  VELASTACK_POCKETBASE,
+  ZOD,
+} from "../../../core/constants";
+import { REQUIRE_USER_IMPORT } from "../../../core/field/remote";
 import { InvalidArgumentError } from "../../../core/errors";
 import { languageFromPath } from "../../../core/util";
 import {
+  isProtectedRoute,
   parseRoute,
   scaffoldFilePaths,
   scaffoldUrls,
@@ -316,6 +323,7 @@ function newServerSnippet(
   pb: string,
   authMode: boolean,
   dynamicParams: string[],
+  guard: boolean,
 ): string {
   const withFiles = hasFiles(fields);
   const relationLoads = relationLoadLines(fields, pb);
@@ -323,8 +331,13 @@ function newServerSnippet(
   const relationReturn = relationVars ? `, ${relationVars}` : "";
   const { currentUserField, currentTeamField } = injectables;
   const injections: string[] = [];
+  // The record's owner is the signed-in user. In the protected group there
+  // is one, and `requireUser()` says so; a public form may have none.
+  const usesUser = guard && authMode && Boolean(currentUserField);
   if (authMode && currentUserField) {
-    injections.push(`${currentUserField.name}: locals.pb.authStore.record?.id`);
+    injections.push(
+      `${currentUserField.name}: ${usesUser ? "user.id" : "locals.pb.authStore.record?.id"}`,
+    );
   }
   if (currentTeamField) {
     injections.push(`${currentTeamField.name}: locals.team`);
@@ -344,6 +357,7 @@ function newServerSnippet(
     import { superValidate${withFiles ? ", withFiles" : ""} } from "sveltekit-superforms";
     import { zod4 } from "sveltekit-superforms/adapters";
     import { setPocketbaseErrors } from "@velastack/pocketbase/form";
+    ${usesUser ? REQUIRE_USER_IMPORT : ""}
     import { ${model.schemaName} } from "#lib/schemas/${model.name}.js";
 
     export const load = async ({ locals }) => {
@@ -353,6 +367,7 @@ function newServerSnippet(
 
     export const actions = {
       default: async ({ locals, request${dynamicParams.length > 0 ? ", params" : ""} }) => {
+        ${usesUser ? "const user = requireUser();" : ""}
         const form = await superValidate(request, zod4(${model.schemaName}));
 
         if (!form.valid) {
@@ -691,6 +706,7 @@ export async function generate(options: Options) {
   }
 
   const route = parseRoute(options.input.route, model, options, "scaffold");
+  const guard = isProtectedRoute(route, options);
   const paths = scaffoldFilePaths(route);
   const urls = scaffoldUrls(route);
   const dynamicParams = route.dynamicParams;
@@ -768,6 +784,7 @@ export async function generate(options: Options) {
         pb,
         options.features.auth,
         dynamicParams,
+        guard,
       ),
     ),
     toFile(`${paths.new}/+page.svelte`, pages.new),
@@ -826,10 +843,15 @@ export async function generate(options: Options) {
     modifies: [],
     deletes: [],
     components: [...new Set(components)],
-    packages:
-      ui === "plain"
-        ? [SUPERFORMS, ZOD]
-        : [SUPERFORMS, ZOD, TANSTACK_TABLE_CORE],
+    packages: [
+      SUPERFORMS,
+      ZOD,
+      ...(ui === "plain" ? [] : [TANSTACK_TABLE_CORE]),
+      // `requireUser` in the new page's action
+      ...(guard && options.features.auth && injectables.currentUserField
+        ? [VELASTACK_POCKETBASE]
+        : []),
+    ],
     collections: shouldCreateCollection
       ? [collectionSpecFromModelFields(model, fields, auth, rules)]
       : [],

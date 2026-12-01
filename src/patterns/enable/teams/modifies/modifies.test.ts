@@ -17,6 +17,11 @@ const modifyCases = [
     file: "+layout.server.ts",
     modify: modifyLayoutServer,
   },
+  // As enable-auth wrote it before `requireUser()`: `record!` and `locals`.
+  {
+    file: "legacy-+layout.server.ts",
+    modify: modifyLayoutServer,
+  },
   {
     file: "+layout.svelte",
     modify: modifyAppLayoutSvelte,

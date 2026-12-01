@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import { Project, QuoteKind, SyntaxKind, type SourceFile } from "ts-morph";
 import type { ModifyOutcome } from "../../../../core/types";
-import { formatLikeSource } from "../../../../runtime/ts-morph-helpers";
+import {
+  ensureBlankLineAfterImports,
+  formatLikeSource,
+} from "../../../../runtime/ts-morph-helpers";
 
 const LOAD_LINE =
   "const subscription = await loadActiveSubscription(locals, user.id);";
@@ -85,9 +88,25 @@ export function modifyAppLayoutServer(
   }
   const block = body.asKindOrThrow(SyntaxKind.Block);
 
-  // The call needs `locals` and `user`, and goes before the return.
+  // The call needs `locals` and `user`, and goes before the return. The
+  // stock load takes no argument (it gets its user from `requireUser()`), so
+  // `locals` is added to it; one that names its event some other way is left
+  // for the hint.
   const params = load.fn.getParameters();
-  const binding = params[0]?.getNameNode();
+  if (params.length === 0) {
+    load.fn.insertParameter(0, { name: "{ locals }" });
+  } else {
+    const first = params[0]!;
+    const pattern = first.getNameNode().asKind(SyntaxKind.ObjectBindingPattern);
+    if (
+      pattern &&
+      !pattern.getElements().some((el) => el.getName() === "locals")
+    ) {
+      const rest = pattern.getElements().map((el) => el.getText());
+      first.set({ name: `{ ${["locals", ...rest].join(", ")} }` });
+    }
+  }
+  const binding = load.fn.getParameters()[0]?.getNameNode();
   const hasLocals =
     binding?.getKind() === SyntaxKind.ObjectBindingPattern &&
     binding
@@ -130,6 +149,9 @@ export function modifyAppLayoutServer(
   );
 
   formatLikeSource(sf);
+  // The helper goes in above `load`, which in the stock file is right under
+  // the import.
+  ensureBlankLineAfterImports(sf);
   sf.saveSync();
   return { status: "success", changed: sf.getFullText() !== original };
 }

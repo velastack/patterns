@@ -58,14 +58,28 @@ describe("disable notifications modifiers", () => {
     expect(fs.readFileSync(filePath, "utf8")).toBe(before);
   });
 
-  it("takes the notifications query out of the (app) layout load", async () => {
-    const filePath = path.join(tempDir, "+layout.server.ts");
-    const outcome = unmodifyLayoutServer(filePath);
+  // The second is an (app) layout from before `requireUser()`, whose query
+  // read `locals.pb.authStore.record!`.
+  it.each(["+layout.server.ts", "legacy-+layout.server.ts"])(
+    "takes the notifications query out of the (app) layout load: %s",
+    async (file) => {
+      const filePath = path.join(tempDir, file);
+      const outcome = unmodifyLayoutServer(filePath);
 
-    expect(outcome).toEqual({ status: "success", changed: true });
-    await expect(fs.readFileSync(filePath, "utf8")).toMatchFormatted(
-      expected("+layout.server.ts"),
-      "+layout.server.ts",
+      expect(outcome).toEqual({ status: "success", changed: true });
+      await expect(fs.readFileSync(filePath, "utf8")).toMatchFormatted(
+        expected(file),
+        file,
+      );
+    },
+  );
+
+  it("leaves the stock load as enable-auth writes it, with no argument", () => {
+    const filePath = path.join(tempDir, "+layout.server.ts");
+    unmodifyLayoutServer(filePath);
+
+    expect(fs.readFileSync(filePath, "utf8")).toContain(
+      "export const load = () => {",
     );
   });
 

@@ -4,7 +4,7 @@ import { mergeResults } from "../../../core/util";
 import { generate as generateBase } from "./generate";
 
 const SLUG = "disable-subscriptions" as const;
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 const SOURCE = "src/patterns/disable/subscriptions";
 const DOCS = "/disable/subscriptions";
 

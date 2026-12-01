@@ -1,9 +1,10 @@
 import { error, fail } from "@sveltejs/kit";
 import { redirect } from "sveltekit-flash-message/server";
+import { requireUser } from "@velastack/pocketbase/auth";
 
 export const actions = {
   acceptInvite: async ({ locals, request, cookies }) => {
-    const user = locals.pb.authStore.record!;
+    const user = requireUser();
     const form = await request.formData();
     const inviteId = form.get("invite_id") as string;
     if (!inviteId) {
@@ -28,7 +29,7 @@ export const actions = {
     redirect(303, `/teams`, { type: "toast", message: "Joined team" }, cookies);
   },
   leaveTeam: async ({ locals, request, cookies }) => {
-    const user = locals.pb.authStore.record!;
+    const user = requireUser();
     const form = await request.formData();
     const teamId = form.get("team_id") as string;
     if (!teamId) {

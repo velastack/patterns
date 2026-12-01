@@ -13,6 +13,8 @@ const tempDir = path.join(__dirname, "temp");
 
 const cases = [
   { file: "+layout.server.ts", unmodify: unmodifyLayoutServer },
+  // An (app) layout from before `requireUser()`: `record!` and `locals`.
+  { file: "legacy-+layout.server.ts", unmodify: unmodifyLayoutServer },
   { file: "+layout.svelte", unmodify: unmodifyAppLayoutSvelte },
   { file: "multiline-app-layout.svelte", unmodify: unmodifyAppLayoutSvelte },
   { file: "app-sidebar.svelte", unmodify: unmodifyAppSidebar },
