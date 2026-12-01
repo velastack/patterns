@@ -3,6 +3,7 @@ import { zod4 } from "sveltekit-superforms/adapters";
 import { otpSchema } from "#lib/schemas/otp.js";
 import { redirect } from "@sveltejs/kit";
 import { dev } from "$app/env";
+import { getTokenPayload } from "pocketbase-sveltekit";
 
 export const load = async ({ locals }) => {
   if (locals.pb.authStore.isValid) {
@@ -43,7 +44,9 @@ export const actions = {
       httpOnly: true,
       sameSite: "lax",
       secure: !dev,
-      maxAge: 60 * 60 * 24 * 30,
+      // The cookie goes when its token does: PocketBase turns away every
+      // request that carries an expired token, sign-in included.
+      expires: new Date(getTokenPayload(locals.pb.authStore.token).exp * 1000),
     });
 
     redirect(303, redirectUrl);

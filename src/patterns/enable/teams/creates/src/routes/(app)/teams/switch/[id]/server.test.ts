@@ -4,6 +4,17 @@ import type { RouteId } from "./$types";
 
 let team: { id: string; name: string; owner: string };
 
+/**
+ * The `team` cookie a response sets, if it sets one. Looked up by name: a
+ * signed-in response also renews the session cookie, in no promised order.
+ */
+function teamCookie(response: {
+  headers: Record<string, unknown>;
+}): string | undefined {
+  const cookies = (response.headers["set-cookie"] ?? []) as string[];
+  return cookies.find((cookie) => cookie.startsWith("team="));
+}
+
 beforeEach(async (context) => {
   await context.agent.authenticateUser();
 
@@ -38,9 +49,7 @@ describe("GET /teams/switch/[id]", () => {
     expect(response.headers.location).toBe("/dashboard");
 
     // Check that the team cookie is set
-    const cookies = response.headers["set-cookie"]?.[0];
-    expect(cookies).toBeDefined();
-    expect(cookies).toContain(`team=${team.id}`);
+    expect(teamCookie(response)).toContain(`team=${team.id}`);
   });
 
   it("should redirect to custom redirect URL when provided", async (context) => {
@@ -53,9 +62,7 @@ describe("GET /teams/switch/[id]", () => {
     expect(response.headers.location).toBe(customRedirect);
 
     // Check that the team cookie is still set
-    const cookies = response.headers["set-cookie"]?.[0];
-    expect(cookies).toBeDefined();
-    expect(cookies).toContain("team=" + team.id);
+    expect(teamCookie(response)).toContain("team=" + team.id);
   });
 
   it("should return 404 error for non-existent team", async (context) => {
@@ -66,8 +73,7 @@ describe("GET /teams/switch/[id]", () => {
 
     expect(response.status).toBe(404);
 
-    const cookies = response.headers["set-cookie"]?.[0];
-    expect(cookies).toBeUndefined();
+    expect(teamCookie(response)).toBeUndefined();
   });
 
   it("should return 404 error for invalid team ID format", async (context) => {
@@ -79,7 +85,6 @@ describe("GET /teams/switch/[id]", () => {
     expect(response.status).toBe(404);
 
     // Check that no team cookie is set
-    const cookies = response.headers["set-cookie"]?.[0];
-    expect(cookies).toBeUndefined();
+    expect(teamCookie(response)).toBeUndefined();
   });
 });

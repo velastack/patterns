@@ -2,6 +2,7 @@ import { form, getRequestEvent } from "$app/server";
 import { redirect } from "@sveltejs/kit";
 import { setFlash } from "sveltekit-flash-message/server";
 import { dev } from "$app/env";
+import { getTokenPayload } from "pocketbase-sveltekit";
 import { signupSchema } from "#lib/schemas/signup.js";
 
 /** The first field error, or the response message, of a PocketBase error. */
@@ -77,7 +78,9 @@ export const signupForm = form(signupSchema, async (data) => {
     httpOnly: true,
     sameSite: "lax",
     secure: !dev,
-    maxAge: 60 * 60 * 24 * 30,
+    // The cookie goes when its token does: PocketBase turns away every
+    // request that carries an expired token, sign-in included.
+    expires: new Date(getTokenPayload(locals.pb.authStore.token).exp * 1000),
   });
 
   setFlash(

@@ -97,6 +97,8 @@ export const AUTH_TRANSLATIONS: CatalogEntry[] = [
   ...messages(`${AUTH}/reset/+page.server.ts`, {
     "We sent a password reset link to your email.":
       "Te enviamos un enlace a tu correo para restablecer tu contraseña.",
+    "We could not send the reset link. Try again in a moment.":
+      "No pudimos enviar el enlace. Inténtalo de nuevo en un momento.",
   }),
 
   ...messages(`${AUTH}/confirm-reset/[token]/+page.svelte`, {

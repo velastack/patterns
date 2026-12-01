@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as devalue from "devalue";
+import { getTokenPayload } from "pocketbase-sveltekit";
 import type { Match } from "@velastack/kit";
 import type { RouteId } from "./$types";
 
@@ -29,6 +30,29 @@ describe("POST /login", () => {
       });
     expect(response.body.status).toBe(303);
     expect(response.body.location).toBe("/dashboard");
+  });
+
+  // PocketBase turns away every request that carries an expired token, so
+  // the cookie must not outlive the token in it.
+  it("should set a session cookie that expires with its token", async (context) => {
+    const response = await context.request
+      .post("/login" satisfies Match<RouteId>)
+      .type("form")
+      .send({
+        type: "password",
+        email: context.user.email,
+        password: "password",
+      });
+    const cookies: string[] = response.get("Set-Cookie") ?? [];
+    const session = cookies.find((cookie) => cookie.startsWith("pb_auth="));
+    expect(session).toBeDefined();
+    const [pair] = session!.split(";");
+    const { token } = JSON.parse(
+      decodeURIComponent(pair!.slice("pb_auth=".length)),
+    );
+    const expires = new Date(getTokenPayload(token).exp * 1000);
+    expect(session).toContain(`Expires=${expires.toUTCString()}`);
+    expect(session).not.toMatch(/max-age/i);
   });
 
   it("should error if the password is incorrect", async (context) => {

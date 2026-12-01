@@ -5,7 +5,7 @@ import { generate as generateBase } from "./generate";
 import { generate as generatePreview } from "./generate.preview";
 
 const SLUG = "enable-teams" as const;
-const VERSION = "1.1.1";
+const VERSION = "1.1.2";
 const SOURCE = "src/patterns/enable/teams";
 const DOCS = "/enable/teams";
 

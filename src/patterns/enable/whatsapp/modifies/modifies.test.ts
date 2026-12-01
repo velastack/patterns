@@ -27,6 +27,23 @@ const SOURCES = {
     path.join(__dirname, "../originals/auth-1.1/base"),
     path.join(patterns, "enable/auth/creates"),
   ],
+  // enable-auth 1.3 and enable-whatsapp 1.0: a session cookie with `maxAge`.
+  "base-1.3": [
+    path.join(__dirname, "../originals/auth-1.3/base"),
+    path.join(patterns, "enable/auth/creates"),
+  ],
+  "remote-1.3": [
+    path.join(__dirname, "../originals/auth-1.3/remote"),
+    path.join(patterns, "enable/auth-remote/creates"),
+  ],
+  "whatsapp-base-1.0": [
+    path.join(__dirname, "../originals/whatsapp-1.0/base"),
+    path.join(__dirname, "../templates/base"),
+  ],
+  "whatsapp-remote-1.0": [
+    path.join(__dirname, "../originals/whatsapp-1.0/remote"),
+    path.join(__dirname, "../templates/remote"),
+  ],
 };
 const TEMPLATES = {
   base: [path.join(__dirname, "../templates/base")],
@@ -38,7 +55,7 @@ const TEMPLATES = {
 };
 
 const modeOf = (shape: keyof typeof SOURCES): Mode =>
-  shape === "remote" ? "remote" : "superforms";
+  shape.includes("remote") ? "remote" : "superforms";
 
 function allFiles(mode: Mode): string[] {
   return Object.values(pageGroups(mode)).flat();
@@ -116,6 +133,51 @@ describe("swapAuthPages", () => {
       );
     }
   });
+
+  for (const shape of ["base", "remote"] as const) {
+    it(`swaps the ${shape} pages a project has from before the session cookie expired with its token`, async () => {
+      const AUTH = "src/routes/(public)/(auth)";
+      const server = shape === "base" ? "+page.server.ts" : "form.remote.ts";
+      const written = [`${AUTH}/login/${server}`, `${AUTH}/signup/${server}`];
+      const files = allFiles(modeOf(shape));
+
+      // As enable-auth 1.3 wrote them.
+      writeProject(`${shape}-1.3`);
+      for (const rel of written) {
+        expect(fs.readFileSync(path.join(tempDir, rel), "utf8")).toContain(
+          "maxAge: 60 * 60 * 24 * 30",
+        );
+      }
+      const enabled = await swapAuthPages(tempDir, "enable", hint);
+      for (const rel of files) {
+        expect(enabled.get(path.join(tempDir, rel))).toEqual({
+          status: "success",
+          changed: true,
+        });
+        expect(fs.readFileSync(path.join(tempDir, rel), "utf8")).toBe(
+          read(TEMPLATES[shape], rel),
+        );
+      }
+
+      // As enable-whatsapp 1.0 left them.
+      writeProject(`whatsapp-${shape}-1.0`);
+      for (const rel of written) {
+        expect(fs.readFileSync(path.join(tempDir, rel), "utf8")).toContain(
+          "maxAge: 60 * 60 * 24 * 30",
+        );
+      }
+      const disabled = await swapAuthPages(tempDir, "disable", hint);
+      for (const rel of files) {
+        expect(disabled.get(path.join(tempDir, rel))).toEqual({
+          status: "success",
+          changed: true,
+        });
+        expect(fs.readFileSync(path.join(tempDir, rel), "utf8")).toBe(
+          read(SOURCES[shape], rel),
+        );
+      }
+    });
+  }
 
   it("matches pages formatted with the project's prettier config", async () => {
     writeProject("base");
