@@ -6,10 +6,17 @@ import {
   getRemoteFieldComponents,
   getRemoteFieldImports,
   renderRemoteField,
+  REQUIRE_USER_IMPORT,
+  requireUserLines,
 } from "../../../core/field/remote";
 import { resolveUi } from "../../../core/field/ui";
-import { ZOD } from "../../../core/constants";
-import { parseRoute, type Field, type Model } from "../../../parse";
+import { VELASTACK_POCKETBASE, ZOD } from "../../../core/constants";
+import {
+  isProtectedRoute,
+  parseRoute,
+  type Field,
+  type Model,
+} from "../../../parse";
 import { generateFormRemoteServerTestSnippet } from "../../../core/tests";
 import {
   generateSchemaSnippet,
@@ -170,13 +177,16 @@ function genericRemoteSnippet(
   model: Model,
   formVar: string,
   flash: boolean,
+  guard: boolean,
 ): string {
   if (!flash) {
     return dedent`
       import { form } from "$app/server";
+      ${guard ? REQUIRE_USER_IMPORT : ""}
       import { ${model.schemaName} } from "#lib/schemas/${model.name}.js";
 
       export const ${formVar} = form(${model.schemaName}, async () => {
+        ${requireUserLines(guard, false)}
         return { success: true };
       });
     `;
@@ -185,9 +195,11 @@ function genericRemoteSnippet(
   return dedent`
     import { form, getRequestEvent } from "$app/server";
     import { setFlash } from "sveltekit-flash-message/server";
+    ${guard ? REQUIRE_USER_IMPORT : ""}
     import { ${model.schemaName} } from "#lib/schemas/${model.name}.js";
 
     export const ${formVar} = form(${model.schemaName}, async (data) => {
+      ${requireUserLines(guard, false)}
       const { cookies } = getRequestEvent();
       setFlash({ type: "toast", message: "Form posted successfully" }, cookies);
       return { success: true };
@@ -202,11 +214,15 @@ function createRemoteSnippet(
   pb: string,
   authMode: boolean,
   flash: boolean,
+  guard: boolean,
 ): string {
   const { currentUserField, currentTeamField } = injectables;
   const injections: string[] = [];
+  const usesUser = authMode && Boolean(currentUserField);
   if (authMode && currentUserField) {
-    injections.push(`${currentUserField.name}: locals.pb.authStore.record?.id`);
+    injections.push(
+      `${currentUserField.name}: ${guard ? "user.id" : "locals.pb.authStore.record?.id"}`,
+    );
   }
   if (currentTeamField) {
     injections.push(`${currentTeamField.name}: locals.team`);
@@ -224,9 +240,11 @@ function createRemoteSnippet(
   return dedent`
     import { form, getRequestEvent } from "$app/server";
     ${flash ? 'import { setFlash } from "sveltekit-flash-message/server";' : ""}
+    ${guard ? REQUIRE_USER_IMPORT : ""}
     import { ${model.schemaName} } from "#lib/schemas/${model.name}.js";
 
     export const ${formVar} = form(${model.schemaName}, async (data) => {
+      ${requireUserLines(guard, usesUser)}
       const { locals${flash ? ", cookies" : ""} } = getRequestEvent();
       await ${pb}.collection("${model.tableName}").create(
         ${createPayload}
@@ -252,6 +270,7 @@ export async function generate(options: Options) {
     await resolveInputFields(options, modelPath, fieldDefs);
   const route = parseRoute(options.input.route, model, options, "form");
   const formVar = submitFormIdentifier(model);
+  const guard = isProtectedRoute(route, options);
   const ui = resolveUi(options);
   const flash = options.input.flash ?? true;
   const serverTests = options.input.serverTests ?? true;
@@ -279,8 +298,9 @@ export async function generate(options: Options) {
         pbInstance(options),
         options.features.auth,
         flash,
+        guard,
       )
-    : genericRemoteSnippet(model, formVar, flash);
+    : genericRemoteSnippet(model, formVar, flash, guard);
 
   const creates = [
     toFile(
@@ -327,7 +347,7 @@ export async function generate(options: Options) {
     modifies: [],
     deletes: [],
     components,
-    packages: [ZOD],
+    packages: [ZOD, ...(guard ? [VELASTACK_POCKETBASE] : [])],
     collections: [],
     collectionPatches: [],
     collectionDrops: [],

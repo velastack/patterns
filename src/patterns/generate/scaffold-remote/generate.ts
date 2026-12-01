@@ -1,9 +1,13 @@
 import dedent from "dedent";
 import type { Component, File, Options, Result } from "../../../core/types";
-import { TANSTACK_TABLE_CORE } from "../../../core/constants";
+import {
+  TANSTACK_TABLE_CORE,
+  VELASTACK_POCKETBASE,
+} from "../../../core/constants";
 import { InvalidArgumentError } from "../../../core/errors";
 import { languageFromPath } from "../../../core/util";
 import {
+  isProtectedRoute,
   parseRoute,
   scaffoldFilePaths,
   scaffoldUrls,
@@ -15,6 +19,8 @@ import {
   getRemoteFieldComponents,
   getRemoteFieldImports,
   renderRemoteField,
+  REQUIRE_USER_IMPORT,
+  requireUserLines,
 } from "../../../core/field/remote";
 import {
   isWriteOnly,
@@ -373,6 +379,7 @@ function newRemoteSnippet(
   pb: string,
   authMode: boolean,
   dynamicParams: string[],
+  guard: boolean,
 ): string {
   const formVar = createFormIdentifier(model);
   const currentUserField = fields.find(
@@ -384,8 +391,11 @@ function newRemoteSnippet(
       field.type === "relation" && field.isCurrentTeam,
   );
   const injections: string[] = [];
+  const usesUser = authMode && Boolean(currentUserField);
   if (authMode && currentUserField) {
-    injections.push(`${currentUserField.name}: locals.pb.authStore.record?.id`);
+    injections.push(
+      `${currentUserField.name}: ${guard ? "user.id" : "locals.pb.authStore.record?.id"}`,
+    );
   }
   if (currentTeamField) {
     injections.push(`${currentTeamField.name}: locals.team`);
@@ -403,9 +413,11 @@ function newRemoteSnippet(
   return dedent`
     import { form, getRequestEvent } from "$app/server";
     import { redirect } from "@sveltejs/kit";
+    ${guard ? REQUIRE_USER_IMPORT : ""}
     import { ${model.schemaName} } from "#lib/schemas/${model.name}.js";
 
     export const ${formVar} = form(${model.schemaName}, async (data) => {
+      ${requireUserLines(guard, usesUser)}
       const { locals${dynamicParams.length > 0 ? ", params" : ""} } = getRequestEvent();
       const ${model.name} = await ${pb}.collection("${model.tableName}").create(
         ${createPayload}
@@ -543,6 +555,7 @@ function editRemoteSnippet(
   injectables: Injectables,
   pb: string,
   dynamicParams: string[],
+  guard: boolean,
 ): string {
   const formVar = updateFormIdentifier(model);
   const { currentUserField, currentTeamField } = injectables;
@@ -620,11 +633,13 @@ function editRemoteSnippet(
   return dedent`
     import { form, getRequestEvent } from "$app/server";
     import { error, redirect } from "@sveltejs/kit";
+    ${guard ? REQUIRE_USER_IMPORT : ""}
     import { ${model.schemaName} } from "#lib/schemas/${model.name}.js";
 
     ${schemaDeclaration}
 
     export const ${formVar} = form(${schema}, async (data) => {
+      ${requireUserLines(guard, false)}
       const { locals${dynamicParams.length > 0 ? ", params" : ""} } = getRequestEvent();
       const { ${taken.join(", ")}, ...rest } = data;
       if (!id) error(400, "id is required");
@@ -644,6 +659,7 @@ export async function generate(options: Options) {
   const dynamicParams = route.dynamicParams;
   const rules = rulesModeForCreate(options, model, shouldCreateCollection);
   const pb = pbInstance(options, rules);
+  const guard = isProtectedRoute(route, options);
   const uiFields = fields.filter(
     (field) =>
       !(
@@ -686,6 +702,7 @@ export async function generate(options: Options) {
         pb,
         options.features.auth,
         dynamicParams,
+        guard,
       ),
     ),
     toFile(
@@ -706,7 +723,15 @@ export async function generate(options: Options) {
     ),
     toFile(
       `${paths.edit}/form.remote.ts`,
-      editRemoteSnippet(model, urls, uiFields, injectables, pb, dynamicParams),
+      editRemoteSnippet(
+        model,
+        urls,
+        uiFields,
+        injectables,
+        pb,
+        dynamicParams,
+        guard,
+      ),
     ),
     toFile(
       `${paths.edit}/+page.svelte`,
@@ -748,7 +773,7 @@ export async function generate(options: Options) {
     modifies: [],
     deletes: [],
     components: [...new Set(components)],
-    packages: [TANSTACK_TABLE_CORE],
+    packages: [TANSTACK_TABLE_CORE, ...(guard ? [VELASTACK_POCKETBASE] : [])],
     collections: shouldCreateCollection
       ? [collectionSpecFromModelFields(model, fields, auth, rules)]
       : [],

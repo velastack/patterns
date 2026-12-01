@@ -1,6 +1,6 @@
 import { Options, Result } from "../../../core/types";
 import { appRelativePath, languageFromPath } from "../../../core/util";
-import { FLASH, ZOD } from "../../../core/constants";
+import { FLASH, VELASTACK_POCKETBASE, ZOD } from "../../../core/constants";
 
 const createsRaw = import.meta.glob<string>("./creates/**", {
   query: "?raw",
@@ -111,7 +111,9 @@ export async function generate(options: Options) {
     components,
     // The minimal template ships these; a static project turned backend
     // does not. Pinned to the template's versions.
-    packages: [FLASH, ZOD],
+    // `requireUser` in the settings functions is new in the floor of
+    // @velastack/pocketbase: a project on an older release is raised to it.
+    packages: [FLASH, ZOD, VELASTACK_POCKETBASE],
     collections,
     collectionPatches: [],
     collectionDrops: [],

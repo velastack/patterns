@@ -1155,6 +1155,95 @@ describe("writeResult package installs", () => {
     return root;
   }
 
+  describe("a package whose floor the generated code needs", () => {
+    const WANTED = "@velastack/pocketbase@^0.5.3";
+
+    /** The release the project's lockfile holds, as `node_modules` shows it. */
+    function installVersion(root: string, version: string) {
+      const dir = path.join(root, "node_modules", "@velastack", "pocketbase");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        path.join(dir, "package.json"),
+        JSON.stringify({ name: "@velastack/pocketbase", version }),
+      );
+    }
+
+    const install = async (root: string, packages: string[]) => {
+      const { calls, executeCommand } = recordingInstall(root);
+      await writeResult({ ...emptyResult(), packages }, makeOptions(root), {
+        executeCommand,
+        fetch: registryFetch(),
+      });
+      return { calls };
+    };
+
+    it("is raised when the project has an older release", async () => {
+      // `requireUser` came in 0.5.3: a project on 0.5.1 would get a page that
+      // imports what its copy of the package does not have.
+      const root = projectWith({
+        name: "tmp",
+        dependencies: { "@velastack/pocketbase": "^0.5.1" },
+      });
+      installVersion(root, "0.5.1");
+
+      const { calls } = await install(root, [WANTED]);
+
+      expect(calls.map((call) => [call.operation, call.args])).toEqual([
+        ["install", [WANTED]],
+      ]);
+    });
+
+    it("goes by the installed release, not by what the range would admit", async () => {
+      const root = projectWith({
+        name: "tmp",
+        dependencies: { "@velastack/pocketbase": "^0.5.1" },
+      });
+      installVersion(root, "0.5.3");
+
+      const { calls } = await install(root, [WANTED]);
+
+      expect(calls).toEqual([]);
+    });
+
+    it("goes by the range when nothing is installed yet", async () => {
+      const older = projectWith({
+        name: "tmp",
+        dependencies: { "@velastack/pocketbase": "^0.5.1" },
+      });
+      const newer = projectWith({
+        name: "tmp",
+        dependencies: { "@velastack/pocketbase": "^0.6.0" },
+      });
+
+      expect((await install(older, [WANTED])).calls).toHaveLength(1);
+      expect((await install(newer, [WANTED])).calls).toEqual([]);
+    });
+
+    it("leaves a workspace or git dependency alone", async () => {
+      const root = projectWith({
+        name: "tmp",
+        dependencies: { "@velastack/pocketbase": "workspace:*" },
+      });
+
+      expect((await install(root, [WANTED])).calls).toEqual([]);
+    });
+
+    it("leaves every other package at the version the project has", async () => {
+      const root = projectWith({
+        name: "tmp",
+        dependencies: { zod: "^4.0.0" },
+      });
+      const dir = path.join(root, "node_modules", "zod");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        path.join(dir, "package.json"),
+        JSON.stringify({ name: "zod", version: "4.0.0" }),
+      );
+
+      expect((await install(root, ["zod@^4.6.7"])).calls).toEqual([]);
+    });
+  });
+
   it("installs exact pins in their own --save-exact command", async () => {
     const root = projectWith({ name: "tmp" });
     const { calls, executeCommand } = recordingInstall(root);

@@ -1,14 +1,18 @@
 import { form, getRequestEvent } from "$app/server";
 import { error } from "@sveltejs/kit";
 import { setFlash } from "sveltekit-flash-message/server";
+import { requireUser } from "@velastack/pocketbase/auth";
 import { profileSchema } from "#lib/schemas/profile.js";
 import { changeEmailSchema } from "#lib/schemas/changeEmail.js";
 import { changePasswordSchema } from "#lib/schemas/changePassword.js";
 
-export const updateProfileForm = form(profileSchema, async (data) => {
-  const { locals, cookies } = getRequestEvent();
+// Each of these starts with `requireUser()`. This file is under `(app)`, but
+// that does not protect a remote function: it is an endpoint of its own, and
+// what a request says about the page it came from is the caller's to write.
 
-  const user = locals.pb.authStore.record!;
+export const updateProfileForm = form(profileSchema, async (data) => {
+  const user = requireUser();
+  const { locals, cookies } = getRequestEvent();
 
   await locals.pb.collection("users").update(user.id, {
     name: data.name,
@@ -27,6 +31,7 @@ export const updateProfileForm = form(profileSchema, async (data) => {
 });
 
 export const changeEmailForm = form(changeEmailSchema, async (data) => {
+  requireUser();
   const { locals, cookies } = getRequestEvent();
 
   await locals.pb.collection("users").requestEmailChange(data.email);
@@ -41,14 +46,15 @@ export const changeEmailForm = form(changeEmailSchema, async (data) => {
 });
 
 export const changePasswordForm = form(changePasswordSchema, async (data) => {
+  const user = requireUser();
   const { locals, cookies } = getRequestEvent();
 
-  await locals.admin
-    .collection("users")
-    .update(locals.pb.authStore.record!.id, {
-      password: data.password,
-      passwordConfirm: data.passwordConfirm,
-    });
+  // As the superuser, so the current password is not asked for: `user` is
+  // who PocketBase says this session is, never who the request says.
+  await locals.admin.collection("users").update(user.id, {
+    password: data.password,
+    passwordConfirm: data.passwordConfirm,
+  });
 
   setFlash(
     { type: "toast", message: "Password updated successfully." },
@@ -58,9 +64,10 @@ export const changePasswordForm = form(changePasswordSchema, async (data) => {
 });
 
 export const resendVerificationForm = form(async () => {
+  const user = requireUser();
   const { locals, cookies } = getRequestEvent();
   // Accounts made with a phone number may have no email to verify.
-  const email = locals.pb.authStore.record?.email;
+  const email = user.email;
   if (!email) {
     error(400, "Your account has no email.");
   }

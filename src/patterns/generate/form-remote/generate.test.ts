@@ -205,7 +205,16 @@ describe("generate form-remote pattern", () => {
     const remote = result.creates.find((file) =>
       file.path.endsWith("form.remote.ts"),
     );
-    expect(remote?.content).toContain("owner: locals.pb.authStore.record?.id");
+    // With auth on, the form goes in the protected group. That protects the
+    // page, not the remote function, which checks the session itself.
+    expect(remote?.path).toContain("/(app)/");
+    expect(remote?.content).toContain(
+      'import { requireUser } from "@velastack/pocketbase/auth";',
+    );
+    expect(remote?.content).toContain("const user = requireUser();");
+    expect(remote?.content).toContain("owner: user.id");
+    expect(remote?.content).not.toContain("authStore.record");
+    expect(result.packages).toContain(spec("@velastack/pocketbase"));
 
     const page = result.creates.find((file) =>
       file.path.endsWith("+page.svelte"),

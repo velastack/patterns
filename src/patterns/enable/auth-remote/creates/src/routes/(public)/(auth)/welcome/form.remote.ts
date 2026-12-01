@@ -1,5 +1,6 @@
 import { form, getRequestEvent } from "$app/server";
 import { redirect } from "@sveltejs/kit";
+import { requireUser } from "@velastack/pocketbase/auth";
 import { welcomeSchema } from "#lib/schemas/welcome.js";
 import { nextUrl } from "./next-url";
 
@@ -10,9 +11,10 @@ export const welcomeForm = form(welcomeSchema, async (data) => {
     redirect(303, "/login");
   }
 
+  const user = requireUser();
   await locals.pb
     .collection("users")
-    .update(locals.pb.authStore.record!.id, { name: data.name.trim() });
+    .update(user.id, { name: data.name.trim() });
 
   redirect(303, nextUrl(url));
 });
