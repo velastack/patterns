@@ -77,6 +77,15 @@ in `vite.config.ts`. With only that, all 72 server tests passed (run with
 With the default renderer: 12 unit tests and 71 server tests pass, and
 `vela build` succeeds.
 
+## Fourth pass (2026-12-02): no app secret
+
+The invite link no longer needs `APP_SECRET`. `team_invites` has a hidden
+`secret` field that PocketBase fills in on create (`autogeneratePattern`,
+40 characters), the way it keeps a `tokenKey` on every auth record. The mailer
+reads it with the superuser client; no API response carries it. `mail.sign`
+and `mail.verify` are gone from the runtime. 71 server tests and 12 unit tests
+pass.
+
 Left as found:
 
 - The subject is not translated: it lives in a `.ts` file wuchale does not read.

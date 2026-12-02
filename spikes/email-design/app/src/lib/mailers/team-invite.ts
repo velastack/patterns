@@ -16,9 +16,9 @@ export const teamInvite = mail.defineMailer({
 		if (!invite) return null;
 
 		const inviter = invite.expand?.invited_by;
-		// The link's secret is a signature of the invite's id. Nothing is stored
-		// and nothing is queued, and every email for this invite carries the same link.
-		const token = mail.sign('team-invite', invite.id);
+		// `secret` is a hidden field PocketBase fills in when the invite is created.
+		// Only a superuser client can read it, and it never appears in an API response.
+		const token = invite.secret;
 		return {
 			to: invite.email,
 			locale: input.locale,

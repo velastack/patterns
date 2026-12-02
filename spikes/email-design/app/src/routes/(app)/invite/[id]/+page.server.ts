@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { redirect } from 'sveltekit-flash-message/server';
 import { requireUser } from '@velastack/pocketbase/auth';
-import { mail } from '#lib/server/mail.js';
+import { timingSafeEqual } from 'node:crypto';
 
 type Locals = App.Locals;
 
@@ -26,7 +26,10 @@ async function findInvite(locals: Locals, id: string, token: string | null) {
 		.catch(() => null);
 	if (!invite) error(404, 'Invite not found');
 
-	const fromEmail = mail.verify('team-invite', invite.id, token);
+	// Compared in constant time, and only when the lengths match.
+	const given = Buffer.from(token ?? '');
+	const secret = Buffer.from(invite.secret ?? '');
+	const fromEmail = secret.length >= 40 && given.length === secret.length && timingSafeEqual(given, secret);
 	const sameAddress = (user.email ?? '').toLowerCase() === invite.email.toLowerCase();
 	const expired = !!invite.expires && new Date(invite.expires).getTime() < Date.now();
 

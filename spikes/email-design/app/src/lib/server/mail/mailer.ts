@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Component } from 'svelte';
 import type { z } from 'zod';
 import { deliver, type AttemptLog, type Built, type Outcome, type Transport } from './deliver';
@@ -50,8 +50,6 @@ export interface MailConfig {
 	transport: Transport;
 	log: AttemptLog;
 	db: () => Promise<Reader>;
-	/** Signs the links in emails. */
-	secret: string;
 	lease?: number;
 	/** Queues a delivery (src/lib/workflows/deliver-email.ts). */
 	enqueue: (job: Job) => Promise<unknown>;
@@ -71,18 +69,6 @@ const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
 export function createMail(config: MailConfig) {
 	const siteFor = (origin?: string) =>
 		config.sites.find((site) => site.origin === origin) ?? config.sites[0];
-
-	/** A link secret that needs no storage: an HMAC of the purpose and the value. */
-	function sign(purpose: string, value: string) {
-		if (!config.secret) throw new Error('APP_SECRET is not set: cannot sign a link');
-		return createHmac('sha256', config.secret).update(`${purpose}:${value}`).digest('base64url');
-	}
-	function verify(purpose: string, value: string, signature: string | null | undefined) {
-		if (!signature || !config.secret) return false;
-		const expected = Buffer.from(sign(purpose, value));
-		const given = Buffer.from(signature);
-		return expected.length === given.length && timingSafeEqual(expected, given);
-	}
 
 	async function compose<Props extends Record<string, any>>(
 		spec: Pick<MailerSpec<any, Props>, 'subject' | 'component'>,
@@ -186,5 +172,5 @@ export function createMail(config: MailConfig) {
 		};
 	}
 
-	return { defineMailer, sign, verify, siteFor, sends: config.transport.delivers };
+	return { defineMailer, siteFor, sends: config.transport.delivers };
 }

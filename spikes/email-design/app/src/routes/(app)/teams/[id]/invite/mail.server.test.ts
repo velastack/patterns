@@ -51,6 +51,14 @@ describe('inviting by email', () => {
 
 		const link = new URL(email.links[0]);
 		expect(link.origin).toBe('http://localhost:5173');
+		expect(link.searchParams.get('token')).toMatch(/^[a-zA-Z0-9]{40}$/);
+
+		// The secret is in the email and nowhere an API answers from: not for the
+		// owner who listed the invite, and not in the page's own data.
+		const asOwner = await context.pb.collection('team_invites').getFullList();
+		expect(asOwner.length).toBeGreaterThan(0);
+		expect(JSON.stringify(asOwner)).not.toContain(link.searchParams.get('token'));
+		expect(Object.keys(asOwner[0])).not.toContain('secret');
 		expect(link.pathname).toMatch(/^\/invite\/[a-z0-9]{15}$/);
 
 		// The invitee signs up with that address and has verified nothing yet.

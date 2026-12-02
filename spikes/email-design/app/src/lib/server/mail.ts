@@ -6,7 +6,6 @@ import {
 	PB_SMTP_PASSWORD,
 	PB_SENDER_ADDRESS,
 	PB_SENDER_NAME,
-	APP_SECRET,
 	MAIL_LEASE_MS,
 	TEST
 } from '$app/env/private';
@@ -61,7 +60,6 @@ export const mail = createMail({
 	transport,
 	log: pocketbaseLog(getAdmin as never),
 	db: getAdmin as never,
-	secret: APP_SECRET || (dev || testing ? 'development-only' : ''),
 	lease: Number(MAIL_LEASE_MS) || undefined,
 	withLocale: (locale, fn) => runWithLocale(locale ?? 'en', fn),
 	enqueue: async (job) => {
