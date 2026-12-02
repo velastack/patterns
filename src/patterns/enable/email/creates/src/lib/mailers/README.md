@@ -55,7 +55,9 @@ server is taking a message, the message is sent again, with the same
 `Message-ID`.
 
 `origin` picks the site the email is from, which decides its links and its
-sender. Sites are listed in `src/lib/server/mail.ts`.
+sender. Sites are listed in `src/lib/server/mail.ts`; an origin that is not
+listed there gets the first one, so a link never points where a request's
+headers say.
 
 ## Language
 

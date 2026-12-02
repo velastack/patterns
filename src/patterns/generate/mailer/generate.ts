@@ -126,11 +126,18 @@ function templateSnippet(args: MailerArgs): string {
 function testSnippet(args: MailerArgs): string {
   const { name, exportName } = args;
   return dedent`
-    import { describe, expect, it } from 'vitest';
+    import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+    import { startWorker, stopWorker } from '#lib/server/workflows.js';
     import { emails, waitForEmail } from '../../../test/mail';
     import { ${exportName} } from './${name}';
 
     describe('${name}', () => {
+    	// \`deliverLater\` starts a run of the deliver-email workflow. The test
+    	// process runs a worker of its own, so the run completes here without
+    	// going through the dev server.
+    	beforeAll(() => startWorker());
+    	afterAll(() => stopWorker());
+
     	// Nothing is sent under \`vela test:server\`: the email is kept, and read here.
     	it('reaches the user', async (context) => {
     		const result = await ${exportName}.deliver({ userId: context.user.id });
@@ -147,7 +154,6 @@ function testSnippet(args: MailerArgs): string {
     		expect(result.status).toBe('skipped');
     	});
 
-    	// The app's worker runs the deliver-email workflow that \`deliverLater\` starts.
     	it('is sent later when queued', async (context) => {
     		const { runId } = await ${exportName}.deliverLater({ userId: context.user.id });
     		expect(runId).toBeTruthy();

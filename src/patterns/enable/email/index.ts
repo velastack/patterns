@@ -4,6 +4,7 @@ import { mergeResults, withNotes } from "../../../core/util";
 import { generate as generateWorkflowsBase } from "../workflows/generate";
 import { generate as generateBase } from "./generate";
 import { generate as generatePreview } from "./generate.preview";
+import { AUTH_EMAILS_NOTE } from "./notes";
 
 const SLUG = "enable-email" as const;
 const VERSION = "1.0.0";
@@ -14,15 +15,12 @@ const NOTES = [
   "Nothing is sent yet: until PB_SMTP_HOST is set, each email is printed where `vela dev` runs and kept in data/mail. Under `vela test:server` nothing is ever sent.",
 ];
 
-const AUTH_NOTE =
-  "The emails PocketBase sends (verification, password reset and the rest) now come from src/lib/emails/auth. The app saves them to PocketBase when it starts, and in development PocketBase writes that change to migrations/: commit it.";
-
 export async function generate(options: Options) {
   const baseRes: Result = await generateBase(options);
   // `configured`: the caller goes on to write the mail server's settings.
   const notes = [
     ...(options.input.configured === true ? [] : NOTES),
-    ...(options.features.auth ? [AUTH_NOTE] : []),
+    ...(options.features.auth ? [AUTH_EMAILS_NOTE] : []),
   ];
 
   if (options.env === "preview") {

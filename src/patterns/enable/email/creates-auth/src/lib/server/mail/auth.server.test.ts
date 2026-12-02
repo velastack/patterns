@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { site } from '#lib/site.js';
 import { authEmails, syncAuthEmails } from './auth';
 
 describe('the emails PocketBase sends', () => {
-	// The app saved them when it started: `init` in src/hooks.server.ts.
+	// The app saves them when it starts (`init` in src/hooks.server.ts), and
+	// it has started once it has answered a request.
+	beforeEach(async (context) => {
+		await context.request.get('/');
+	});
+
 	it('are the templates in src/lib/emails/auth', async (context) => {
 		const users = await context.admin.collections.getOne('users');
 

@@ -1,3 +1,8 @@
+<!-- @wc-ignore-file -->
+<!--
+	PocketBase holds one version of this email for everyone, so it is written
+	in one language: change the text here. `vela enable i18n` leaves it alone.
+-->
 <script lang="ts">
 	import Layout from '../layout.svelte';
 

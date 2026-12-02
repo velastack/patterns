@@ -61,6 +61,11 @@ function hasServerTests(root: string): boolean {
   return Boolean(pkg.scripts?.["test:server"]) && detectFeatures(root).backend;
 }
 
+function migrationFiles(root: string): string[] {
+  const dir = path.join(root, "migrations");
+  return existsSync(dir) ? readdirSync(dir) : [];
+}
+
 /**
  * In a project without prettier (the bare baseline), patterns format the files
  * they create but leave the files they edit in the project's own style, so
@@ -310,11 +315,27 @@ export function runChecks(
   const serverTests =
     opts.serverTests ?? process.env.INTEGRATION_SERVER_TESTS !== "0";
   if (serverTests && hasServerTests(root)) {
+    const migrationsBefore = new Set(migrationFiles(root));
     // The script is `vela test:server`; run it through `velaBin()` so a
     // `VELA_BIN` build is what runs, not the project's installed `vela`.
     const tests = project.run(velaBin(), ["test:server"], {
       allowFailure: true,
     });
+    // The test PocketBase writes a migration for a schema change the app
+    // makes as it starts (enable-email saving the auth emails), and does not
+    // format it. A developer runs `npm run format` before committing it; so
+    // does the harness, or the next step's prettier check would blame that
+    // step for a file no pattern wrote.
+    const written = migrationFiles(root).filter(
+      (file) => !migrationsBefore.has(file),
+    );
+    if (written.length > 0 && usesPrettier(root)) {
+      project.run(
+        npxBin(),
+        ["prettier", "--write", ...written.map((file) => `migrations/${file}`)],
+        { allowFailure: true },
+      );
+    }
     // `vela test:server` exits with vitest's own code, so the status is the verdict.
     if (tests.status !== 0) {
       const output = `${tests.stdout}\n${tests.stderr}`;

@@ -95,9 +95,9 @@ const same = (held: Partial<Template> | undefined, made: Template) =>
  * returns the names of the ones that changed. `init` in src/hooks.server.ts
  * calls it when the server starts; only what differs is written.
  *
- * In development PocketBase records a change as a file in migrations/. Commit
- * it: that is how the templates reach a deployed database before its first
- * request.
+ * PocketBase records a change as a file in migrations/, under `vela dev` and
+ * `vela test:server`. Run `npm run format` and commit it: that is how the
+ * templates reach a deployed database before its first request.
  */
 export async function syncAuthEmails(): Promise<AuthEmailName[]> {
 	if (building) return [];

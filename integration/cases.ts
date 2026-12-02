@@ -27,6 +27,11 @@ export interface StepSpec {
    */
   expectContains?: Record<string, string[]>;
   /**
+   * Paths, relative to the project root, that must not exist after the step:
+   * what a disable has to take with it and no check would miss.
+   */
+  expectAbsent?: string[];
+  /**
    * Files the harness writes into the project before the step's checks, by
    * path relative to the project root: a server test for behaviour that
    * needs two patterns and so belongs to neither.
@@ -104,6 +109,69 @@ const COMPOSED_REROUTE = "rerouteDeLocalize(negotiateReroute(url.pathname))";
 /** wuchale's Spanish catalog, and the start of the WhatsApp order message as extracted. */
 const CATALOG = "src/locales/es.po";
 const ORDER_MESSAGE = "like to place an order";
+
+/** The wiring enable-email writes, and what it holds only in a project with i18n. */
+const MAIL = "src/lib/server/mail.ts";
+const MAIL_LOCALE = "withLocale: (locale, fn) =>";
+/** The mailers, as wuchale's js adapter is told about them. */
+const MAILER_GLOB = "src/lib/mailers/!(*.test).ts";
+
+/** The server start saving the auth emails to PocketBase. */
+const HOOKS_SERVER = "src/hooks.server.ts";
+const SYNC_AUTH_EMAILS = "await syncAuthEmails();";
+const AUTH_EMAILS = {
+  [HOOKS_SERVER]: [SYNC_AUTH_EMAILS],
+  "src/lib/server/mail/auth.ts": ["export async function syncAuthEmails"],
+  "src/lib/emails/auth/password-reset.svelte": ["resetUrl"],
+};
+
+/** Everything email puts in a project, for a disable to have taken out. */
+const EMAIL_PATHS = [
+  MAIL,
+  "src/lib/server/mail",
+  "src/lib/mailers",
+  "src/lib/emails",
+  "src/lib/workflows/deliver-email.ts",
+  "src/routes/dev",
+  "test/mail.ts",
+  "data/mail",
+];
+
+/**
+ * After `disable-email` in a project with auth: what PocketBase sends is its
+ * own again, and still links to the app's pages. Reads the test database,
+ * which is built from the project's migrations, so it also checks that the
+ * change was written as one.
+ */
+const POCKETBASE_EMAILS_TEST = `import { describe, expect, it } from 'vitest';
+
+describe("PocketBase's emails after disable email", () => {
+	it('are its own again, with the links to the app', async (context) => {
+		const users = await context.admin.collections.getOne('users');
+		const bodies = [
+			users.verificationTemplate.body,
+			users.resetPasswordTemplate.body,
+			users.confirmEmailChangeTemplate.body,
+			users.otp.emailTemplate.body,
+			users.authAlert.emailTemplate.body
+		];
+		for (const body of bodies) {
+			expect(body).toContain('{APP_NAME}');
+			expect(body).not.toContain('role="presentation"');
+		}
+		expect(users.verificationTemplate.subject).toBe('Verify your {APP_NAME} email');
+		expect(users.verificationTemplate.body).toContain(
+			'href="{APP_URL}/confirm-verification/{TOKEN}"'
+		);
+		expect(users.resetPasswordTemplate.body).toContain('href="{APP_URL}/confirm-reset/{TOKEN}"');
+		expect(users.confirmEmailChangeTemplate.body).toContain(
+			'href="{APP_URL}/confirm-email-change/{TOKEN}"'
+		);
+		expect(users.otp.emailTemplate.body).toContain('{OTP}');
+		expect(users.authAlert.emailTemplate.body).toContain('{ALERT_INFO}');
+	});
+});
+`;
 
 /** Steps that call Stripe whatever their input says. */
 const STRIPE_SLUGS = new Set<Slug>([
@@ -415,6 +483,25 @@ export const enableCases: CaseSpec[] = [
       },
     }),
   ]),
+  singleCase("enable-email", {
+    expectContains: {
+      "src/env.ts": ["PB_SMTP_HOST", "PB_SENDER_ADDRESS", "VELA_DATA_DIR"],
+      "package.json": ['"nodemailer"', '"html-to-text"'],
+    },
+  }),
+  // With auth, the emails PocketBase sends come from the app's templates,
+  // saved to it when the server starts. Whichever pattern runs second joins.
+  makeCase("enable-email-auth", "auth", [
+    step("enable-email", { check: true, expectContains: AUTH_EMAILS }),
+  ]),
+  makeCase("enable-auth-after-email", "minimal", [
+    step("enable-email", { check: false }),
+    step("enable-auth", { check: true, expectContains: AUTH_EMAILS }),
+  ]),
+  makeCase("enable-auth-remote-after-email", "minimal", [
+    step("enable-email", { check: false }),
+    step("enable-auth-remote", { check: true, expectContains: AUTH_EMAILS }),
+  ]),
   singleCase("enable-whatsapp"),
   // The login and signup pages it swaps come in three shapes.
   makeCase("enable-whatsapp-split", "minimal", [
@@ -485,6 +572,11 @@ export const generateCases: CaseSpec[] = [
     step("generate-schema", { check: true }),
   ]),
   singleCase("generate-workflow"),
+  singleCase("generate-mailer"),
+  makeCase("generate-mailer-auth", "auth", [
+    step("enable-email", { check: false }),
+    step("generate-mailer", { argv: ["order-receipt"], check: true }),
+  ]),
 ];
 
 export const disableCases: CaseSpec[] = [
@@ -546,6 +638,39 @@ export const disableCases: CaseSpec[] = [
     step("disable-i18n", { check: true }),
   ]),
   inverseCase("disable-notifications"),
+  // Leaves nothing behind, a mailer the project added included.
+  makeCase("disable-email", "minimal", [
+    step("enable-email", { check: false }),
+    step("generate-mailer", { check: false }),
+    step("disable-email", {
+      check: true,
+      expectAbsent: EMAIL_PATHS,
+      expectContains: { [HOOKS_SERVER]: ["startWorker()"] },
+    }),
+  ]),
+  // The server tests of the second step start the app, which saves its
+  // templates to PocketBase; the disable has those to put back.
+  makeCase("disable-email-auth", "auth", [
+    step("enable-email", { check: false }),
+    step("generate-mailer", { check: true }),
+    step("disable-email", {
+      check: true,
+      expectAbsent: EMAIL_PATHS,
+      files: {
+        "src/routes/pocketbase-emails.server.test.ts": POCKETBASE_EMAILS_TEST,
+      },
+    }),
+  ]),
+  // The auth emails go with auth, and the rest of email stays.
+  makeCase("disable-auth-email", "auth", [
+    step("enable-email", { check: true }),
+    step("disable-auth", {
+      check: true,
+      expectFeatures: { auth: false, email: true },
+      expectAbsent: ["src/lib/emails/auth", "src/lib/server/mail/auth.ts"],
+      expectContains: { [MAIL]: ["createMail("] },
+    }),
+  ]),
   inverseCase("disable-teams"),
   inverseCase("disable-payments"),
   inverseCase("disable-ecommerce"),
@@ -719,6 +844,49 @@ export const stackCases: CaseSpec[] = [
   ]),
   // The card route prerenders on a static site: the build writes the PNGs.
   makeCase("static-og", "static", [step("enable-og", { check: true })]),
+  // A mailer's `locale` means something once the project has i18n, and its
+  // subject is text wuchale has to be told about. Whichever runs second joins.
+  makeCase("i18n-then-email", "minimal", [
+    step("enable-i18n"),
+    step("enable-email", {
+      expectContains: {
+        [MAIL]: [MAIL_LOCALE, "runWithLocale"],
+        "wuchale.config.js": [MAILER_GLOB],
+      },
+    }),
+    step("generate-mailer", { check: true }),
+    step("disable-email", {
+      check: true,
+      expectAbsent: EMAIL_PATHS,
+    }),
+  ]),
+  makeCase("email-then-i18n", "minimal", [
+    step("enable-email"),
+    step("generate-mailer"),
+    step("enable-i18n", {
+      check: true,
+      expectContains: {
+        [MAIL]: [MAIL_LOCALE, "runWithLocale"],
+        "wuchale.config.js": [MAILER_GLOB],
+        // The subject, from the mailer; not its test, which repeats it.
+        [CATALOG]: ["#: src/lib/mailers/welcome.ts"],
+      },
+    }),
+    step("disable-i18n", { check: true }),
+  ]),
+  // All three, in the order that leaves the most to join.
+  makeCase("auth-email-i18n", "auth", [
+    step("enable-email"),
+    step("generate-mailer"),
+    step("enable-i18n", {
+      ...LOCALE_ACCEPTANCE,
+      expectContains: {
+        ...LOCALE_ACCEPTANCE.expectContains,
+        [MAIL]: [MAIL_LOCALE],
+        ...AUTH_EMAILS,
+      },
+    }),
+  ]),
   // Sign-in pages follow the visitor's language preference and come with
   // their Spanish, whichever of the two patterns is enabled second.
   makeCase("auth-then-i18n", "auth", [step("enable-i18n", LOCALE_ACCEPTANCE)]),
