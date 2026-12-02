@@ -99,7 +99,7 @@ export default {
 
   examples: [],
 
-  tests: 6,
+  tests: 12,
 
   baseline: "velastack",
 

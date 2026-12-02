@@ -59,6 +59,7 @@ describe("enable email", () => {
       "src/lib/server/mail/mailer.ts",
       "src/lib/server/mail/render.test.ts",
       "src/lib/server/mail/render.ts",
+      "src/lib/server/mail/transport.test.ts",
       "src/lib/server/mail/transport.ts",
       "src/lib/workflows/deliver-email.ts",
       "src/routes/dev/mail/+page.server.ts",
