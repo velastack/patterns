@@ -81,6 +81,8 @@ const sources = import.meta.glob<string>(
     "../ui/components/**/*.{svelte,ts}",
     "!../**/*.test.ts",
     "!../**/fixtures/**",
+    // Scratch copies a modifies test writes and removes while this file loads.
+    "!../**/temp/**",
     "!../**/preview-modifies/**",
     "!../**/originals/**",
   ],
