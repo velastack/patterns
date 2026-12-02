@@ -39,10 +39,14 @@
 						<Input {...props} type="email" bind:value={$formData.email} />
 					{/snippet}
 				</Form.Control>
+				<Form.Description>
+					No email is sent. You get a link to share, and it works for a verified account with
+					this address.
+				</Form.Description>
 				<Form.FieldErrors class="contents text-destructive" />
 			</Form.Field>
 			<Dialog.Footer class="mt-4">
-				<Form.Button>Send Invite</Form.Button>
+				<Form.Button>Create invitation</Form.Button>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

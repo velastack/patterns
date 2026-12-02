@@ -1,38 +1,23 @@
-import { error } from "@sveltejs/kit";
 import { redirect } from "sveltekit-flash-message/server";
-import { requireUser } from "@velastack/pocketbase/auth";
+import { acceptInvite, findInvite } from "#lib/server/team-invites.js";
 
 export const load = async ({ params, locals }) => {
-  let invite;
-  try {
-    invite = await locals.pb.collection("team_invites").getOne(params.id, {
-      expand: "team",
-    });
-  } catch {
-    return error(404, "Invite not found");
-  }
+  const { invite, state } = await findInvite(locals, params.id);
 
-  return { invite };
+  return {
+    state,
+    // Only what the page shows, never the record.
+    invite: {
+      id: invite.id,
+      email: invite.email as string,
+      teamName: (invite.expand?.team?.name ?? "") as string,
+    },
+  };
 };
 
 export const actions = {
   default: async ({ locals, params, cookies }) => {
-    const user = requireUser();
-
-    let invite;
-    try {
-      invite = await locals.pb.collection("team_invites").getOne(params.id);
-    } catch {
-      return error(404, "Invite not found");
-    }
-
-    await locals.admin.collection("team_memberships").create({
-      user: user.id,
-      team: invite.team,
-      role: "member",
-    });
-
-    await locals.admin.collection("team_invites").delete(invite.id);
+    await acceptInvite(locals, params.id);
 
     redirect(
       303,

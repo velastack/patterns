@@ -17,7 +17,13 @@ import { modifyAppLayoutSvelte } from "./modifies/modify-app-layout";
 import { modifyAppSidebar } from "./modifies/modify-app-sidebar";
 import { modifyLayoutServer } from "./modifies/+layout.server";
 import { modifyNavUser } from "./modifies/modify-nav-user";
-import { TEAM_RULE_PATCHES } from "./runtime/pocketbase";
+import {
+  TEAM_INVITES_INDEX,
+  TEAM_MEMBERSHIPS_INDEX,
+  TEAM_RULE_PATCHES,
+  teamInviteFields,
+} from "./runtime/pocketbase";
+import { upgradeTeamCollections } from "./runtime/upgrade";
 
 async function pushMigrationCreates(
   creates: File[],
@@ -143,6 +149,7 @@ export async function generate(options: Options) {
           type: "autodate",
         },
       ],
+      indexes: [TEAM_MEMBERSHIPS_INDEX],
     });
     const teamMembershipsCollection = teamMembershipsResult.collection;
     await pushMigrationCreates(
@@ -243,6 +250,7 @@ export async function generate(options: Options) {
           type: "email",
           required: true,
         },
+        ...teamInviteFields(userCollection.id),
         {
           name: "created",
           onCreate: true,
@@ -256,6 +264,7 @@ export async function generate(options: Options) {
           type: "autodate",
         },
       ],
+      indexes: [TEAM_INVITES_INDEX],
     });
     await pushMigrationCreates(
       creates,
@@ -312,10 +321,37 @@ export async function generate(options: Options) {
       teamInviteLinksResult.created,
     );
 
+    // A project that enabled teams before invites were bound to a verified
+    // address has neither the fields nor the unique indexes. Duplicates are
+    // removed first, here and in a migration for every other database.
+    creates.push(
+      ...(await upgradeTeamCollections(pb, options, logger, {
+        memberships: !teamMembershipsResult.created,
+        invites: !teamInvitesResult.created,
+        usersCollectionId: userCollection.id,
+      })),
+    );
+
+    // Only the collections whose rules differ. Saving `team_users` again is
+    // refused once someone belongs to two teams (the view's id is the user's,
+    // so PocketBase finds it twice), and its rules have not changed since the
+    // first release.
+    const stalePatches: typeof TEAM_RULE_PATCHES = [];
+    for (const patch of TEAM_RULE_PATCHES) {
+      const { collectionName, ...rules } = patch;
+      const current = (await pb.collections.getOne(
+        collectionName,
+      )) as unknown as Record<string, unknown>;
+      const differs = Object.entries(rules).some(
+        ([rule, value]) => (current[rule] ?? null) !== (value ?? null),
+      );
+      if (differs) stalePatches.push(patch);
+    }
+
     logger.info("Applying team rule patches");
     const ruleMigrations = await applyCollectionRulePatches(
       pb,
-      TEAM_RULE_PATCHES,
+      stalePatches,
       options,
       logger,
     );

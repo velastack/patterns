@@ -2,6 +2,7 @@ import { redirect } from "@sveltejs/kit";
 import { superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { teamSchema } from "#lib/schemas/team.js";
+import { isExpired } from "#lib/server/team-invites.js";
 
 export const load = async ({ params, locals, parent }) => {
   const { user, breadcrumbs } = await parent();
@@ -39,11 +40,17 @@ export const load = async ({ params, locals, parent }) => {
   });
 
   // Get pending invites for this team
-  const pendingInvites = await locals.pb
-    .collection("team_invites")
-    .getFullList({
+  const pendingInvites = (
+    await locals.pb.collection("team_invites").getFullList({
       filter: locals.pb.filter("team = {:team}", { team: id }),
-    });
+      sort: "-created",
+    })
+  ).map((invite) => ({
+    id: invite.id,
+    email: invite.email as string,
+    expires: invite.expires as string,
+    expired: isExpired(invite),
+  }));
 
   const form = await superValidate(team, zod4(teamSchema));
 

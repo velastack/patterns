@@ -49,9 +49,6 @@ export const actions = {
       cookies,
     );
   },
-  resendInvite: async () => {
-    // TODO: re-send the invite email once mail delivery is wired up.
-  },
   cancelInvite: async ({ locals, params, request, cookies }) => {
     const formData = await request.formData();
     const inviteId = formData.get("invite_id") as string;

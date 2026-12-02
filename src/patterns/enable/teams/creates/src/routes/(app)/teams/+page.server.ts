@@ -1,30 +1,17 @@
 import { error, fail } from "@sveltejs/kit";
 import { redirect } from "sveltekit-flash-message/server";
 import { requireUser } from "@velastack/pocketbase/auth";
+import { acceptInvite } from "#lib/server/team-invites.js";
 
 export const actions = {
   acceptInvite: async ({ locals, request, cookies }) => {
-    const user = requireUser();
     const form = await request.formData();
     const inviteId = form.get("invite_id") as string;
     if (!inviteId) {
       return fail(400, { error: "Invite ID is required" });
     }
 
-    let invite;
-    try {
-      invite = await locals.pb.collection("team_invites").getOne(inviteId);
-    } catch {
-      return error(404, "Invite not found");
-    }
-
-    await locals.admin.collection("team_memberships").create({
-      user: user.id,
-      team: invite.team,
-      role: "member",
-    });
-
-    await locals.admin.collection("team_invites").delete(invite.id);
+    await acceptInvite(locals, inviteId);
 
     redirect(303, `/teams`, { type: "toast", message: "Joined team" }, cookies);
   },

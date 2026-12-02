@@ -1,3 +1,5 @@
+import { isExpired } from "#lib/server/team-invites.js";
+
 export const load = async ({ locals, parent }) => {
   const { user, breadcrumbs } = await parent();
 
@@ -14,11 +16,17 @@ export const load = async ({ locals, parent }) => {
     });
 
   // Invites go to an email; accounts made with a phone number may have none.
+  // The collection's rules show them only to an account that has verified
+  // the address, and addresses are compared in lower case.
   const pendingInvites = user.email
-    ? await locals.pb.collection("team_invites").getFullList({
-        filter: locals.pb.filter("email = {:email}", { email: user.email }),
-        expand: "team",
-      })
+    ? (
+        await locals.pb.collection("team_invites").getFullList({
+          filter: locals.pb.filter("email:lower = {:email}", {
+            email: user.email.toLowerCase(),
+          }),
+          expand: "team",
+        })
+      ).filter((invite) => !isExpired(invite))
     : [];
 
   const teams = [
