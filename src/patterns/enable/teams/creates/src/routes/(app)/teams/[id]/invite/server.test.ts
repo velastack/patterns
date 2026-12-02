@@ -186,7 +186,7 @@ describe("POST /teams/[id]/invite", () => {
     const response = await context.agent
       .post(`/teams/${team.id}/invite` satisfies Match<RouteId>)
       .type("form")
-      .send({ email: context.user.email.toUpperCase() });
+      .send({ email: String(context.user.email).toUpperCase() });
 
     const data = devalue.parse(response.body.data);
     expect(data.form.valid).toBe(false);

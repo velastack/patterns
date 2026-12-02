@@ -59,8 +59,8 @@
 					<Card.Header class="text-center">
 						<Card.Title class="text-xl">This invitation is for another address</Card.Title>
 						<Card.Description>
-							It was sent to {data.invite.email}. Sign in with that address, or ask to be invited
-							again at the one you use here.
+							It is for {data.invite.email}. Sign in with that address, or ask to be invited again
+							at the one you use here.
 						</Card.Description>
 					</Card.Header>
 				{/if}
