@@ -5,7 +5,7 @@ import { generate as generateBase } from "./generate";
 import { generate as generatePreview } from "./generate.preview";
 
 const SLUG = "enable-auth" as const;
-const VERSION = "1.5.0";
+const VERSION = "1.5.1";
 const SOURCE = "src/patterns/enable/auth";
 const DOCS = "/enable/auth";
 
@@ -93,7 +93,7 @@ export default {
 
   examples: [],
 
-  tests: 26,
+  tests: 27,
 
   baseline: "velastack",
 

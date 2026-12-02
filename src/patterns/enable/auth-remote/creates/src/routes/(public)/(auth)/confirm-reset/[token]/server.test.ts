@@ -10,3 +10,13 @@ describe("GET /confirm-reset/[token]", () => {
     expect(response.status).toBe(200);
   });
 });
+
+describe("the password reset email", () => {
+  it("links to this page, not to PocketBase's own", async (context) => {
+    const users = await context.admin.collections.getOne("users");
+    expect(users.resetPasswordTemplate.body).toContain(
+      "{APP_URL}/confirm-reset/{TOKEN}",
+    );
+    expect(users.resetPasswordTemplate.body).not.toContain("/_/#/");
+  });
+});

@@ -45,9 +45,11 @@ export async function generate(options: Options) {
         "{APP_URL}/_/#/auth/confirm-verification/{TOKEN}",
         "{APP_URL}/confirm-verification/{TOKEN}",
       );
+    // PocketBase's own page is `confirm-password-reset`; the app's is
+    // `confirm-reset`.
     const resetPasswordTemplate =
       userCollection.resetPasswordTemplate.body.replace(
-        "{APP_URL}/_/#/auth/confirm-reset/{TOKEN}",
+        /\{APP_URL\}\/_\/#\/auth\/confirm-(?:password-)?reset\/\{TOKEN\}/,
         "{APP_URL}/confirm-reset/{TOKEN}",
       );
     const confirmEmailChangeTemplate =
