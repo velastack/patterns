@@ -65,6 +65,8 @@ export default defineConfig({
         "**/creates-app-mode/**",
         "**/creates-server/**",
         "**/creates-notifications/**",
+        "**/creates-auth/**",
+        "**/creates-email/**",
         "**/creates-backend/**",
         "**/variants/**",
         "**/providers/**",

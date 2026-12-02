@@ -7,6 +7,7 @@ import {
   VELASTACK_POCKETBASE,
   ZOD,
 } from "../../../core/constants";
+import { authEmailCreates } from "../email/generate";
 
 const createsRaw = import.meta.glob<string>("./creates/**", {
   query: "?raw",
@@ -34,6 +35,12 @@ export async function generate(options: Options) {
     variantsRaw,
     variant,
   );
+  // In a project that already has email: the emails PocketBase sends, as
+  // templates. enable-email writes them when it is the one to run second.
+  if (options.features.email) {
+    creates.push(...authEmailCreates());
+    creates.sort((a, b) => a.path.localeCompare(b.path));
+  }
 
   const components = [
     "sidebar",

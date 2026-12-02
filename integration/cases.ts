@@ -59,11 +59,13 @@ const FEATURE_ENABLER: Partial<Record<keyof Features, Slug>> = {
   notifications: "enable-notifications",
   subscriptions: "enable-subscriptions",
   orders: "enable-orders",
+  email: "enable-email",
 };
 
 /** The order prerequisites are applied in; each entry's own `requires` precede it. */
 export const PREREQ_ORDER: Slug[] = [
   "enable-workflows",
+  "enable-email",
   "enable-auth",
   "enable-api",
   "enable-api-keys",

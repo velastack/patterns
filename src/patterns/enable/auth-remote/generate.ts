@@ -1,6 +1,7 @@
-import { Options, Result } from "../../../core/types";
+import { File, Options, Result } from "../../../core/types";
 import { appRelativePath, languageFromPath } from "../../../core/util";
 import { FLASH, VELASTACK_POCKETBASE, ZOD } from "../../../core/constants";
+import { authEmailCreates } from "../email/generate";
 
 const createsRaw = import.meta.glob<string>("./creates/**", {
   query: "?raw",
@@ -11,7 +12,7 @@ const createsRaw = import.meta.glob<string>("./creates/**", {
 const CREATES_PREFIX = "./creates/";
 
 export async function generate(options: Options) {
-  const creates = Object.entries(createsRaw)
+  const creates: File[] = Object.entries(createsRaw)
     .map(([key, content]) => {
       const path = appRelativePath(key, CREATES_PREFIX);
       return {
@@ -22,6 +23,12 @@ export async function generate(options: Options) {
       };
     })
     .sort((a, b) => a.path.localeCompare(b.path));
+  // In a project that already has email: the emails PocketBase sends, as
+  // templates. enable-email writes them when it is the one to run second.
+  if (options.features.email) {
+    creates.push(...authEmailCreates());
+    creates.sort((a, b) => a.path.localeCompare(b.path));
+  }
 
   const components = [
     "sidebar",

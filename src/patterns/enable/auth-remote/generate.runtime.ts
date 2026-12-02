@@ -8,13 +8,17 @@ import {
   withPocketbase,
 } from "../../../runtime/pocketbase";
 import { readMigration } from "../../../runtime/collections";
-import { modifyOutcomeToFile } from "../../../runtime/modify-file";
+import {
+  modifyOutcomeToFile,
+  replaceModify,
+} from "../../../runtime/modify-file";
 import { ensureSiteFile } from "../../../runtime/site";
 import { modifySvelteConfigRemote } from "../../../runtime/modify-svelte-config-remote";
 
 import { modifyLayoutServer } from "./modifies/+layout.server";
 import { modifyRootLayoutSvelte } from "./modifies/root-layout.svelte";
 import { modifyHooksServer } from "./modifies/hooks.server";
+import { syncAuthEmailsAtStart } from "../email/generate.runtime";
 import { modifyTestSetup } from "./modifies/test-setup";
 
 export async function generate(options: Options) {
@@ -123,6 +127,11 @@ export async function generate(options: Options) {
   pushResult(
     modifyOutcomeToFile(hooksServerFile, modifyHooksServer(hooksServerFile)),
   );
+  // In a project that already has email: the app saves the auth emails to
+  // PocketBase when it starts.
+  if (options.features.email) {
+    replaceModify(modifies, syncAuthEmailsAtStart(options));
+  }
 
   logger.info("Modifying test/setup.ts");
   const testSetupFile = path.join(options.root, "test", "setup.ts");

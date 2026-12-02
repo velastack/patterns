@@ -30,6 +30,8 @@
     "**/creates-superforms/**",
     "**/creates-server/**",
     "**/creates-notifications/**",
+    "**/creates-auth/**",
+    "**/creates-email/**",
     "**/creates-remote/**",
     "src/patterns/enable/whatsapp/templates/**",
     "src/patterns/enable/whatsapp/originals/**",

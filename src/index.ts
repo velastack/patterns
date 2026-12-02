@@ -117,6 +117,7 @@ import generateScaffoldRemote from "./patterns/generate/scaffold-remote";
 import generateSchema from "./patterns/generate/schema";
 import generateShop from "./patterns/generate/shop";
 import generateWorkflow from "./patterns/generate/workflow";
+import generateMailer from "./patterns/generate/mailer";
 import enableAi from "./patterns/enable/ai";
 import enableAnalytics from "./patterns/enable/analytics";
 import enableAuth from "./patterns/enable/auth";
@@ -132,6 +133,7 @@ import enableI18n from "./patterns/enable/i18n";
 import enableNotifications from "./patterns/enable/notifications";
 import enablePayments from "./patterns/enable/payments";
 import enableEcommerce from "./patterns/enable/ecommerce";
+import enableEmail from "./patterns/enable/email";
 import enableSubscriptions from "./patterns/enable/subscriptions";
 import enableOrders from "./patterns/enable/orders";
 import enableTeams from "./patterns/enable/teams";
@@ -150,6 +152,7 @@ import disableApiKeys from "./patterns/disable/api-keys";
 import disableAuth from "./patterns/disable/auth";
 import disableBackend from "./patterns/disable/backend";
 import disableContentNegotiation from "./patterns/disable/content-negotiation";
+import disableEmail from "./patterns/disable/email";
 import disableI18n from "./patterns/disable/i18n";
 import disableNotifications from "./patterns/disable/notifications";
 import disableTeams from "./patterns/disable/teams";
@@ -167,6 +170,7 @@ export const patterns = [
   generateMigration,
   generateSchema,
   generateWorkflow,
+  generateMailer,
   generateResource,
   generateScaffold,
   generateScaffoldRemote,
@@ -186,6 +190,7 @@ export const patterns = [
   enableNotifications,
   enablePayments,
   enableEcommerce,
+  enableEmail,
   enableSubscriptions,
   enableOrders,
   enableTeams,
@@ -204,6 +209,7 @@ export const patterns = [
   disableAuth,
   disableBackend,
   disableContentNegotiation,
+  disableEmail,
   disableI18n,
   disableNotifications,
   disableTeams,

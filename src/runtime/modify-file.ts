@@ -36,6 +36,20 @@ export function modifyOutcomeToFile(
 }
 
 /**
+ * Adds `file` to a pattern's modifies in place of an earlier entry for the
+ * same path: the second modifier of a file read what the first one wrote, so
+ * its content is the whole change and the file is reported once.
+ */
+export function replaceModify(modifies: File[], file: File | null): void {
+  if (!file) return;
+  const earlier = modifies.findIndex((entry) => entry.path === file.path);
+  if (earlier !== -1 && modifies[earlier].status === "success") {
+    modifies.splice(earlier, 1);
+  }
+  modifies.push(file);
+}
+
+/**
  * `modifyOutcomeToFile` for a revert that may have taken out everything the
  * file held: a script left with no statements, only comments and whitespace,
  * is reported as a delete. For hooks files a pattern created, or that ended
