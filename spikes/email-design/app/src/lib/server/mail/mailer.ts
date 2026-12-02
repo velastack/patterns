@@ -1,8 +1,8 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Component } from 'svelte';
 import type { z } from 'zod';
-import { deliver, type AttemptLog, type Built, type Outcome, type Transport } from './deliver';
 import { render } from './render';
+import type { Transport } from './transport';
 
 /** One of the sites this app sends as. */
 export interface Site {
@@ -40,19 +40,15 @@ export interface MailerSpec<Schema extends z.ZodType, Props extends Record<strin
 	component: Component<Props>;
 	/** Sample props, one entry per preview. */
 	previews?: Record<string, Props>;
-	/** `never` for an email that must not arrive twice; see ./deliver.ts. */
-	duplicates?: 'tolerate' | 'never';
 }
 
 export interface MailConfig {
 	/** The first is the default. A call's origin picks one; any other origin gets the first. */
 	sites: Site[];
 	transport: Transport;
-	log: AttemptLog;
 	db: () => Promise<Reader>;
-	lease?: number;
 	/** Queues a delivery (src/lib/workflows/deliver-email.ts). */
-	enqueue: (job: Job) => Promise<unknown>;
+	enqueue: (job: Job, key?: string) => Promise<{ runId: string }>;
 	/** Runs `fn` with the language set. With enable-i18n this is wuchale's `runWithLocale`. */
 	withLocale?: <T>(locale: string | undefined, fn: () => T) => T | Promise<T>;
 }
@@ -60,9 +56,10 @@ export interface MailConfig {
 export interface Job {
 	mailer: string;
 	input: unknown;
-	key: string;
 	origin?: string;
 }
+
+export type Outcome = { status: 'sent' | 'captured' | 'skipped' };
 
 const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
 
@@ -91,80 +88,57 @@ export function createMail(config: MailConfig) {
 		spec: MailerSpec<Schema, Props>
 	) {
 		type Input = z.input<Schema>;
-		type Options = { key?: string; origin?: string };
-
-		async function build(input: z.infer<Schema>, key: string, site: Site): Promise<Built | null> {
-			const admin = await config.db();
-			const db: Reader = {
-				filter: admin.filter.bind(admin),
-				collection: (name) => {
-					const c = admin.collection(name);
-					return {
-						getOne: c.getOne.bind(c),
-						getFullList: c.getFullList.bind(c),
-						getFirstListItem: c.getFirstListItem.bind(c),
-						getList: c.getList.bind(c)
-					};
-				}
-			};
-			const prepared = await spec.prepare({
-				input,
-				db,
-				site,
-				url: (path) => new URL(path, site.origin).href
-			});
-			if (!prepared) return null;
-			const composed = await compose(spec, prepared.props, site, prepared.locale);
-			const domain = site.from.slice(site.from.lastIndexOf('@') + 1).replace(/>$/, '');
-			return {
-				transport: site.transport ?? config.transport,
-				record: {
-					to: prepared.to,
-					subject: composed.subject,
-					locale: prepared.locale ?? '',
-					site: site.origin
-				},
-				message: {
-					from: site.from,
-					to: oneLine(prepared.to),
-					...composed,
-					key,
-					headers: {
-						// From the key, so a second attempt at the same email carries the same id.
-						'Message-ID': `<${createHash('sha256').update(key).digest('hex').slice(0, 32)}@${domain}>`,
-						'Auto-Submitted': 'auto-generated'
-					}
-				}
-			};
-		}
 
 		return {
 			...spec,
-			/** Sends in this call and says how it went. */
-			deliver(input: Input, options: Options = {}): Promise<{ status: Outcome; id?: string }> {
+			/**
+			 * Loads, renders and sends, in this call. Throws if the mail server
+			 * does not take the message. `id` names the email: the workflow passes
+			 * its run's, so a step that runs twice sends the same Message-ID.
+			 */
+			async deliver(input: Input, options: { origin?: string; id?: string } = {}): Promise<Outcome> {
 				const parsed = spec.schema.parse(input);
-				const key = options.key ?? randomUUID();
-				return deliver(
-					{
-						log: config.log,
-						key,
-						mailer: spec.name,
-						duplicates: spec.duplicates ?? 'tolerate',
-						lease: config.lease ?? 120_000
-					},
-					() => build(parsed, key, siteFor(options.origin))
-				);
+				const site = siteFor(options.origin);
+				const admin = await config.db();
+				const db: Reader = {
+					filter: admin.filter.bind(admin),
+					collection: (name) => {
+						const c = admin.collection(name);
+						return {
+							getOne: c.getOne.bind(c),
+							getFullList: c.getFullList.bind(c),
+							getFirstListItem: c.getFirstListItem.bind(c),
+							getList: c.getList.bind(c)
+						};
+					}
+				};
+				const prepared = await spec.prepare({
+					input: parsed,
+					db,
+					site,
+					url: (path) => new URL(path, site.origin).href
+				});
+				if (!prepared) return { status: 'skipped' };
+
+				const composed = await compose(spec, prepared.props, site, prepared.locale);
+				const transport = site.transport ?? config.transport;
+				await transport.send({
+					id: options.id ?? randomUUID(),
+					mailer: spec.name,
+					from: site.from,
+					to: oneLine(prepared.to),
+					...composed
+				});
+				return { status: transport.sends ? 'sent' : 'captured' };
 			},
 			/**
-			 * Queues the send and returns. The key is made here, once, so however
-			 * often the step behind it runs, it is the same email. Pass `key` only
-			 * when the caller itself may run twice for one event.
+			 * Queues the send as a workflow run and returns. The run retries until
+			 * the mail server takes the message. Pass `key` when the caller itself
+			 * may run twice for one event: the second call starts nothing.
 			 */
-			async deliverLater(input: Input, options: Options = {}) {
+			async deliverLater(input: Input, options: { origin?: string; key?: string } = {}) {
 				spec.schema.parse(input);
-				const key = options.key ?? randomUUID();
-				await config.enqueue({ mailer: spec.name, input, key, origin: options.origin });
-				return { key };
+				return config.enqueue({ mailer: spec.name, input, origin: options.origin }, options.key);
 			},
 			/** What a preview shows: the email for these props, sent nowhere. */
 			render: (props: Props, options: { origin?: string; locale?: string } = {}) =>
@@ -172,5 +146,5 @@ export function createMail(config: MailConfig) {
 		};
 	}
 
-	return { defineMailer, siteFor, sends: config.transport.delivers };
+	return { defineMailer, siteFor, sends: config.transport.sends };
 }

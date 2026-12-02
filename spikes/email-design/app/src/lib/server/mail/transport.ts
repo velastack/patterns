@@ -1,10 +1,31 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import nodemailer from 'nodemailer';
-import { NotAccepted, type Transport } from './deliver';
 
 /**
  * How a message leaves. `smtp` works with every provider `vela enable email`
  * knows; a provider's own API is another function of this shape.
  */
+
+export interface Message {
+	/** The same every time one email is tried. It becomes the Message-ID. */
+	id: string;
+	mailer: string;
+	from: string;
+	to: string;
+	subject: string;
+	html: string;
+	text: string;
+	headers?: Record<string, string>;
+	attachments?: { filename: string; content: Uint8Array | string; contentType?: string }[];
+}
+
+export interface Transport {
+	name: string;
+	/** False for a transport that keeps the message instead of sending it. */
+	sends: boolean;
+	send(message: Message): Promise<void>;
+}
 
 export interface SmtpSettings {
 	host: string;
@@ -13,9 +34,6 @@ export interface SmtpSettings {
 	username: string;
 	password: string;
 }
-
-/** Stages at which an SMTP server has not yet been given the message. */
-const BEFORE_DATA = new Set(['CONN', 'EHLO', 'HELO', 'STARTTLS', 'AUTH', 'MAIL FROM', 'RCPT TO']);
 
 export function smtp(settings: SmtpSettings): Transport {
 	const transporter = nodemailer.createTransport({
@@ -28,44 +46,42 @@ export function smtp(settings: SmtpSettings): Transport {
 	});
 	return {
 		name: 'smtp',
-		delivers: true,
+		sends: true,
 		async send(message) {
-			try {
-				const info = await transporter.sendMail({
-					from: message.from,
-					to: message.to,
-					subject: message.subject,
-					html: message.html,
-					text: message.text,
-					attachments: message.attachments,
-					headers: {
-						...message.headers,
-						// Resend drops a second message with the same key for 24 hours.
-						...(settings.host === 'smtp.resend.com' ? { 'Resend-Idempotency-Key': message.key } : {})
-					},
-					messageId: message.headers['Message-ID']
-				});
-				return { id: info.messageId };
-			} catch (error: any) {
-				const refused = typeof error?.responseCode === 'number' && error.responseCode >= 400;
-				const early =
-					BEFORE_DATA.has(error?.command) ||
-					['ECONNECTION', 'EDNS', 'EAUTH', 'EENVELOPE', 'ECONNREFUSED'].includes(error?.code);
-				if (refused || early) throw new NotAccepted(error.message);
-				throw error;
-			}
+			const domain = message.from.slice(message.from.lastIndexOf('@') + 1).replace(/>$/, '');
+			await transporter.sendMail({
+				from: message.from,
+				to: message.to,
+				subject: message.subject,
+				html: message.html,
+				text: message.text,
+				attachments: message.attachments,
+				// The same id on every try, so a mail client can tell a repeat.
+				messageId: `<${message.id}@${domain}>`,
+				headers: {
+					'Auto-Submitted': 'auto-generated',
+					...message.headers,
+					// Resend drops a second message with the same key for 24 hours.
+					...(settings.host === 'smtp.resend.com' ? { 'Resend-Idempotency-Key': message.id } : {})
+				}
+			});
 		}
 	};
 }
 
-/** Sends nothing. The log keeps both parts, and `onCapture` sees the message. */
-export function capture(onCapture?: (message: Parameters<Transport['send']>[0]) => void): Transport {
+/**
+ * Sends nothing. Each message is written as a JSON file in `dir`, where a
+ * test reads it, and `onCapture` sees it.
+ */
+export function capture(dir: string, onCapture?: (message: Message) => void): Transport {
 	return {
 		name: 'capture',
-		delivers: false,
-		send: async (message) => {
+		sends: false,
+		async send(message) {
+			fs.mkdirSync(dir, { recursive: true });
+			const name = `${Date.now()}-${message.id.replace(/[^a-zA-Z0-9-]/g, '')}.json`;
+			fs.writeFileSync(path.join(dir, name), JSON.stringify({ at: new Date().toISOString(), ...message }));
 			onCapture?.(message);
-			return {};
 		}
 	};
 }

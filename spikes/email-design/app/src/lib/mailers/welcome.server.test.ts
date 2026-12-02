@@ -8,7 +8,7 @@ describe('welcome', () => {
 		const result = await welcome.deliver({ userId: context.user.id });
 		expect(result.status).toBe('captured');
 
-		const [email] = await emails(context.admin, { to: context.user.email, mailer: 'welcome' });
+		const [email] = emails({ to: context.user.email, mailer: 'welcome' });
 		expect(email.subject).toBe('Welcome');
 		expect(email.links[0]).toMatch(/\/dashboard$/);
 	});

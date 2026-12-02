@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
 	PB_SMTP_HOST,
 	PB_SMTP_PORT,
@@ -6,7 +7,7 @@ import {
 	PB_SMTP_PASSWORD,
 	PB_SENDER_ADDRESS,
 	PB_SENDER_NAME,
-	MAIL_LEASE_MS,
+	VELA_DATA_DIR,
 	TEST
 } from '$app/env/private';
 import { dev } from '$app/env';
@@ -14,7 +15,6 @@ import { runWithLocale } from 'wuchale/load-utils/server';
 import { site } from '#lib/site.js';
 import { getAdmin } from '#lib/server/workflows.js';
 import { createMail } from './mail/mailer';
-import { pocketbaseLog } from './mail/log';
 import { capture, smtp } from './mail/transport';
 
 /**
@@ -22,16 +22,19 @@ import { capture, smtp } from './mail/transport';
  * write its template in src/lib/emails, and send with `deliverLater()`.
  *
  * The parts are in src/lib/server/mail and are yours to change: how a template
- * becomes HTML (render.ts), how a message leaves (transport.ts), what happens
- * when a send is retried (deliver.ts), where attempts are kept (log.ts).
+ * becomes HTML (render.ts), how a message leaves (transport.ts), what a mailer
+ * is (mailer.ts), and the emails PocketBase sends itself (auth.ts).
  *
- * Under `vela test:server` nothing is ever sent, whatever .env holds: every
- * message is kept in the `emails` collection, where a test reads it. The same
- * happens in development until PB_SMTP_HOST is set, and each email is printed
+ * Under `vela test:server` nothing is ever sent, whatever .env holds: each
+ * message is written to a file a test reads (test/mail.ts). The same happens
+ * in development until PB_SMTP_HOST is set, and each email is also printed
  * where `vela dev` runs.
  */
 const testing = TEST === 'true';
 const sends = !testing && !!PB_SMTP_HOST;
+
+/** Where an email that was not sent is kept. */
+export const captureDir = path.join(VELA_DATA_DIR || 'data', 'mail');
 
 const transport = sends
 	? smtp({
@@ -41,7 +44,7 @@ const transport = sends
 			username: PB_SMTP_USERNAME,
 			password: PB_SMTP_PASSWORD
 		})
-	: capture((message) => {
+	: capture(captureDir, (message) => {
 			if (dev && !testing) {
 				console.log(`\n[mail] not sent\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n`);
 			}
@@ -58,13 +61,12 @@ export const mail = createMail({
 		{ name: 'Acme Beta', origin: 'http://beta.localhost:5173', from: '"Acme Beta" <hello@beta.example.com>' }
 	],
 	transport,
-	log: pocketbaseLog(getAdmin as never),
 	db: getAdmin as never,
-	lease: Number(MAIL_LEASE_MS) || undefined,
 	withLocale: (locale, fn) => runWithLocale(locale ?? 'en', fn),
-	enqueue: async (job) => {
+	enqueue: async (job, key) => {
 		const { deliverEmail } = await import('#lib/workflows/deliver-email.js');
-		await deliverEmail.run(job, { idempotencyKey: job.key });
+		const handle = await deliverEmail.run(job, key ? { idempotencyKey: key } : undefined);
+		return { runId: handle.workflowRun.id };
 	}
 });
 

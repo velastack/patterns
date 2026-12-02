@@ -1,12 +1,17 @@
-// SPIKE: the test helper a project would have beside test/setup.ts.
-import type { TestContext } from '@velastack/pocketbase/testing';
+import fs from 'node:fs';
+import path from 'node:path';
+import { inject } from 'vitest';
 
+/**
+ * The emails the app did not send. Under `vela test:server` that is all of
+ * them: each is a file under the run's data directory, written by the capture
+ * transport in src/lib/server/mail/transport.ts.
+ */
 export interface Email {
 	id: string;
-	key: string;
-	attempt: number;
+	at: string;
 	mailer: string;
-	status: 'claimed' | 'sending' | 'accepted' | 'captured' | 'skipped' | 'failed' | 'unknown';
+	from: string;
 	to: string;
 	subject: string;
 	html: string;
@@ -15,38 +20,33 @@ export interface Email {
 	links: string[];
 }
 
-/**
- * Every email that got as far as a transport or was skipped, oldest first.
- * Under `vela test:server` nothing is sent; all of it is here.
- */
-export async function emails(
-	admin: TestContext['admin'],
-	where: { to?: string; mailer?: string } = {}
-): Promise<Email[]> {
-	const parts = ['(status = "captured" || status = "accepted" || status = "skipped")'];
-	if (where.to) parts.push(admin.filter('to = {:to}', { to: where.to }));
-	if (where.mailer) parts.push(admin.filter('mailer = {:mailer}', { mailer: where.mailer }));
-	const rows = await (admin as any)
-		.collection('emails')
-		.getFullList({ filter: parts.join(' && '), sort: 'created' });
-	return rows.map((row: any) => ({
-		...row,
-		// From the HTML part: the text part's shape is the renderer's business.
-		links: [...String(row.html).matchAll(/href="([^"]+)"/g)].map((match) =>
-			match[1].replaceAll('&amp;', '&')
-		)
-	}));
+const dir = () => path.join(inject('vela').dataDir, 'mail');
+
+/** Every captured email that matches, oldest first. */
+export function emails(where: { to?: string; mailer?: string } = {}): Email[] {
+	if (!fs.existsSync(dir())) return [];
+	return fs
+		.readdirSync(dir())
+		.sort()
+		.map((name) => JSON.parse(fs.readFileSync(path.join(dir(), name), 'utf8')))
+		.filter((email) => (!where.to || email.to === where.to) && (!where.mailer || email.mailer === where.mailer))
+		.map((email) => ({
+			...email,
+			// From the HTML part: the text part's shape is the renderer's business.
+			links: [...String(email.html).matchAll(/href="([^"]+)"/g)].map((match) =>
+				match[1].replaceAll('&amp;', '&')
+			)
+		}));
 }
 
 /** The nth matching email, waiting for a queued delivery to run. */
 export async function waitForEmail(
-	admin: TestContext['admin'],
 	where: { to?: string; mailer?: string },
 	{ timeout = 10_000, count = 1 } = {}
 ): Promise<Email> {
 	const until = Date.now() + timeout;
 	for (;;) {
-		const found = await emails(admin, where);
+		const found = emails(where);
 		if (found.length >= count) return found[count - 1];
 		if (Date.now() > until) {
 			throw new Error(`No email matching ${JSON.stringify(where)} after ${timeout}ms`);

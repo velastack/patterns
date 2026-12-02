@@ -40,8 +40,8 @@ describe('inviting by email', () => {
 		const to = `invitee-${rand()}@example.com`;
 		await context.agent.post(`/teams/${team.id}/invite`).type('form').send({ email: to });
 
-		const email = await waitForEmail(context.admin, { to, mailer: 'team-invite' });
-		expect(email.status).toBe('captured');
+		const email = await waitForEmail({ to, mailer: 'team-invite' });
+		// It is here because it was not sent: under test nothing is.
 		expect(email.subject).toBe('Ada Lovelace invited you to join Acme <b>Design</b>');
 		// The team name is the inviter's to choose: it is text, never markup.
 		expect(email.html).toContain('Acme &lt;b');
@@ -84,7 +84,7 @@ describe('inviting by email', () => {
 	it('refuses the link to an account with another address', async (context) => {
 		const to = `invitee-${rand()}@example.com`;
 		await context.agent.post(`/teams/${team.id}/invite`).type('form').send({ email: to });
-		const email = await waitForEmail(context.admin, { to });
+		const email = await waitForEmail({ to });
 		const link = new URL(email.links[0]);
 
 		const other = await newUser(context, `other-${rand()}@example.com`, true);
@@ -98,7 +98,7 @@ describe('inviting by email', () => {
 		const to = `invitee-${rand()}@example.com`;
 		await context.agent.post(`/teams/${team.id}/invite`).type('form').send({ email: to });
 		await context.agent.post(`/teams/${team.id}/invite`).type('form').send({ email: to.toUpperCase() });
-		await waitForEmail(context.admin, { to });
+		await waitForEmail({ to });
 
 		const [invite] = await context.admin
 			.collection('team_invites')
@@ -106,13 +106,13 @@ describe('inviting by email', () => {
 		await context.agent.post(`/teams/${team.id}?/resendInvite`).type('form').send({ invite_id: invite.id });
 
 		await new Promise((resolve) => setTimeout(resolve, 1500));
-		expect(await emails(context.admin, { to })).toHaveLength(1);
+		expect(await emails({ to })).toHaveLength(1);
 	});
 
 	it('a later resend sends again, and the first link still works', async (context) => {
 		const to = `invitee-${rand()}@example.com`;
 		await context.agent.post(`/teams/${team.id}/invite`).type('form').send({ email: to });
-		const first = await waitForEmail(context.admin, { to });
+		const first = await waitForEmail({ to });
 
 		const [invite] = await context.admin
 			.collection('team_invites')
@@ -122,8 +122,8 @@ describe('inviting by email', () => {
 			last_sent: new Date(Date.now() - 120_000).toISOString()
 		});
 		await context.agent.post(`/teams/${team.id}?/resendInvite`).type('form').send({ invite_id: invite.id });
-		const second = await waitForEmail(context.admin, { to }, { count: 2 });
-		expect(second.key).not.toBe(first.key);
+		const second = await waitForEmail({ to }, { count: 2 });
+		expect(second.id).not.toBe(first.id);
 		expect(second.links[0]).toBe(first.links[0]);
 
 		const invitee = await newUser(context, to);
@@ -140,7 +140,7 @@ describe('inviting by email', () => {
 	it('lets a member resend nothing', async (context) => {
 		const to = `invitee-${rand()}@example.com`;
 		await context.agent.post(`/teams/${team.id}/invite`).type('form').send({ email: to });
-		await waitForEmail(context.admin, { to });
+		await waitForEmail({ to });
 		const [invite] = await context.admin
 			.collection('team_invites')
 			.getFullList({ filter: `team = "${team.id}"` });
@@ -155,56 +155,60 @@ describe('inviting by email', () => {
 		const agent = await signedIn(member.email);
 		await agent.post(`/teams/${team.id}?/resendInvite`).type('form').send({ invite_id: invite.id });
 		await new Promise((resolve) => setTimeout(resolve, 1000));
-		expect(await emails(context.admin, { to })).toHaveLength(1);
+		expect(await emails({ to })).toHaveLength(1);
 		await context.admin.collection('users').delete(member.id);
 	});
 });
 
 describe('delivery', () => {
-	it.runIf(process.env.SWAPPED === '1')('a Tailwind template comes out with inline styles', async (context) => {
-		const to = `tw-${rand()}@example.com`;
-		await context.request.post('/api/mail/spike').send({ mailer: 'tailwind-demo', to });
-		const [email] = await emails(context.admin, { to });
-		console.log('tailwind html:', email.html.replace(/\s+/g, ' ').slice(0, 900));
-		console.log('tailwind text:', JSON.stringify(email.text));
-		expect(email.html).toMatch(/style="[^"]*background-color/);
-		expect(email.html).toContain('&lt;b');
-	});
-
 	const spike = (context: any, body: Record<string, unknown>) =>
 		context.request.post('/api/mail/spike').send(body).then((res: any) => res.body);
 
-	it('ten attempts at one key racing each other send one email', async (context) => {
-		const to = `race-${rand()}@example.com`;
-		const { results, ms } = await spike(context, {
-			mailer: 'spike-ping',
-			to,
-			key: `race-${rand()}`,
-			times: 10
-		});
-		console.log('race results:', results.join(', '), `in ${ms}ms`);
-		expect(results.filter((r: string) => r === 'captured')).toHaveLength(1);
-		expect(await emails(context.admin, { to })).toHaveLength(1);
+	it('every call is its own email', async (context) => {
+		const to = `each-${rand()}@example.com`;
+		const { results } = await spike(context, { mailer: 'spike-ping', to, times: 3 });
+		expect(results).toEqual(['captured', 'captured', 'captured']);
+		expect(emails({ to })).toHaveLength(3);
 	});
 
-	it('without a key every call is its own email', async (context) => {
-		const to = `nokey-${rand()}@example.com`;
-		const { results, ms } = await spike(context, { mailer: 'spike-ping', to, times: 3 });
-		console.log('one inline delivery took about', Math.round(ms / 1), 'ms for 3 in parallel');
-		expect(results).toEqual(['captured', 'captured', 'captured']);
-		expect(await emails(context.admin, { to })).toHaveLength(3);
+	it('a caller that runs twice with one key queues one email', async (context) => {
+		const to = `key-${rand()}@example.com`;
+		const key = `receipt:${rand()}`;
+		const first = await spike(context, { mailer: 'spike-ping', to, key, later: true });
+		const second = await spike(context, { mailer: 'spike-ping', to, key, later: true });
+		// The second call is handed the first one's run.
+		expect(second.results).toEqual(first.results);
+		await waitForEmail({ to });
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		expect(emails({ to })).toHaveLength(1);
 	});
 
 	it('the site an email is from follows the origin it was asked from', async (context) => {
 		const to = `site-${rand()}@example.com`;
 		await spike(context, { mailer: 'spike-ping', to, origin: 'http://beta.localhost:5173' });
 		await spike(context, { mailer: 'spike-ping', to, origin: 'https://evil.example' });
-		const [beta, fallback] = (await emails(context.admin, { to })) as any[];
-		expect(beta.site).toBe('http://beta.localhost:5173');
+		const [beta, fallback] = emails({ to });
+		expect(beta.from).toBe('"Acme Beta" <hello@beta.example.com>');
 		expect(beta.links[0]).toBe('http://beta.localhost:5173/somewhere');
 		expect(beta.html).toContain('Acme Beta');
 		// An origin that is not one of the sites gets the default, never itself.
-		expect(fallback.site).toBe('http://localhost:5173');
+		expect(fallback.from).toContain('Acme');
 		expect(fallback.links[0]).toBe('http://localhost:5173/somewhere');
+	});
+});
+
+describe('the emails PocketBase sends', () => {
+	it('are the app\'s templates, with PocketBase\'s placeholders where the links go', async (context) => {
+		const users = await context.admin.collections.getOne('users');
+		expect(users.resetPasswordTemplate.subject).toBe('Reset your password');
+		expect(users.resetPasswordTemplate.body).toContain('href="{APP_URL}/confirm-reset/{TOKEN}"');
+		expect(users.verificationTemplate.body).toContain('href="{APP_URL}/confirm-verification/{TOKEN}"');
+		expect(users.confirmEmailChangeTemplate.body).toContain('href="{APP_URL}/confirm-email-change/{TOKEN}"');
+		expect(users.otp.emailTemplate.body).toContain('{OTP}');
+		expect(users.authAlert.emailTemplate.body).toContain('{ALERT_INFO}');
+		// The layout came along, and the settings beside the templates were left alone.
+		expect(users.resetPasswordTemplate.body).toContain('role="presentation"');
+		expect(users.otp.length).toBeGreaterThan(0);
+		expect(users.otp.duration).toBeGreaterThan(0);
 	});
 });
