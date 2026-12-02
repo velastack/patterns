@@ -216,8 +216,8 @@
 			<div class="px-4 sm:px-0">
 				<h2 class="text-base/7 font-semibold text-foreground">Team Invites</h2>
 				<p class="mt-1 text-sm/6 text-muted-foreground">
-					Invitations that have been sent but not yet accepted. You can resend or cancel pending
-					invites.
+					Invitations that have not been accepted yet. Copy an invitation's link and share it; it
+					works for a verified account with the invited address.
 				</p>
 			</div>
 
@@ -252,27 +252,34 @@
 													<div class="font-medium text-foreground">
 														{invite.email}
 													</div>
-													<div class="text-sm text-muted-foreground">Pending invitation</div>
+													<div class="text-sm text-muted-foreground">
+														{#if invite.expired}
+															Cancel it and invite again
+														{:else if invite.expires}
+															Until {new Date(invite.expires).toLocaleDateString()}
+														{:else}
+															Pending invitation
+														{/if}
+													</div>
 												</div>
 											</div>
 										</Table.Cell>
 										<Table.Cell>
 											<Badge variant="outline" class="flex items-center space-x-1 w-fit">
 												<ClockIcon class="w-3 h-3" />
-												<span>Pending</span>
+												<span>{invite.expired ? 'Expired' : 'Pending'}</span>
 											</Badge>
 										</Table.Cell>
 										<Table.Cell>
 											<div class="flex space-x-2 justify-end">
-												<Button
-													variant="outline"
-													size="sm"
-													onclick={() => handleCopyLink(`invite/${invite.id}`)}>Copy link</Button
-												>
-												<form method="POST" action="?/resendInvite">
-													<input type="hidden" name="invite_id" value={invite.id} />
-													<Button type="submit" variant="outline" size="sm">Resend</Button>
-												</form>
+												{#if !invite.expired}
+													<Button
+														variant="outline"
+														size="sm"
+														title="Works for a verified account with this address"
+														onclick={() => handleCopyLink(`invite/${invite.id}`)}>Copy link</Button
+													>
+												{/if}
 												<form method="POST" action="?/cancelInvite">
 													<input type="hidden" name="invite_id" value={invite.id} />
 													<Button type="submit" variant="outline" size="sm">Cancel</Button>

@@ -1,5 +1,10 @@
 import type { CollectionSpec } from "../../../../core/types";
-import { TEAM_RULE_PATCHES } from "./pocketbase";
+import {
+  TEAM_INVITES_INDEX,
+  TEAM_MEMBERSHIPS_INDEX,
+  TEAM_RULE_PATCHES,
+  teamInviteFields,
+} from "./pocketbase";
 
 /** Relation targets use collection names as readable stand-ins for PocketBase collection ids in preview. */
 const users = "users";
@@ -74,6 +79,7 @@ export const TEAMS_PREVIEW_COLLECTIONS: CollectionSpec[] = [
     name: "team_memberships",
     type: "base",
     ...rulesFor("team_memberships"),
+    indexes: [TEAM_MEMBERSHIPS_INDEX],
     fields: [
       {
         name: "id",
@@ -183,6 +189,7 @@ export const TEAMS_PREVIEW_COLLECTIONS: CollectionSpec[] = [
     name: "team_invites",
     type: "base",
     ...rulesFor("team_invites"),
+    indexes: [TEAM_INVITES_INDEX],
     fields: [
       {
         name: "id",
@@ -208,6 +215,7 @@ export const TEAMS_PREVIEW_COLLECTIONS: CollectionSpec[] = [
         type: "email",
         required: true,
       },
+      ...teamInviteFields(users),
       {
         name: "created",
         onCreate: true,

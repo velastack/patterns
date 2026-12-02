@@ -140,6 +140,106 @@ describe("POST /teams/[id]/invite", () => {
     context.admin.collection("users").delete(memberUser.id);
   });
 
+  it("stores the address in lower case", async (context) => {
+    const local = `Mixed-${Math.random().toString(36).slice(2)}`;
+
+    await context.agent
+      .post(`/teams/${team.id}/invite` satisfies Match<RouteId>)
+      .type("form")
+      .send({ email: `${local}@Example.com` });
+
+    const invites = await context.admin
+      .collection("team_invites")
+      .getFullList({ filter: `team = "${team.id}"` });
+    expect(invites.map((invite) => invite.email)).toEqual([
+      `${local.toLowerCase()}@example.com`,
+    ]);
+    // Who invited, and until when the invitation can be accepted.
+    expect(invites[0].invited_by).toBe(context.user.id);
+    expect(new Date(invites[0].expires).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("the same address is invited once, whatever its letter case", async (context) => {
+    const inviteEmail = `test-${Math.random().toString(36).slice(2)}@example.com`;
+
+    for (const email of [inviteEmail, inviteEmail, inviteEmail.toUpperCase()]) {
+      await context.agent
+        .post(`/teams/${team.id}/invite` satisfies Match<RouteId>)
+        .type("form")
+        .send({ email });
+    }
+
+    const invites = await context.admin
+      .collection("team_invites")
+      .getFullList({ filter: `team = "${team.id}"` });
+    expect(invites).toHaveLength(1);
+
+    // The index, not only the action, is what refuses a second one.
+    await expect(
+      context.admin
+        .collection("team_invites")
+        .create({ team: team.id, email: inviteEmail.toUpperCase() }),
+    ).rejects.toThrow();
+  });
+
+  it("someone who is already a member is not invited", async (context) => {
+    const response = await context.agent
+      .post(`/teams/${team.id}/invite` satisfies Match<RouteId>)
+      .type("form")
+      .send({ email: context.user.email.toUpperCase() });
+
+    const data = devalue.parse(response.body.data);
+    expect(data.form.valid).toBe(false);
+
+    const invites = await context.admin
+      .collection("team_invites")
+      .getFullList({ filter: `team = "${team.id}"` });
+    expect(invites).toHaveLength(0);
+  });
+
+  it("an invite cannot be created in someone else's name", async (context) => {
+    const other = await context.admin.collection("users").create({
+      email: `test-${Math.random().toString(36).slice(2)}@example.com`,
+      password: "password",
+      passwordConfirm: "password",
+    });
+
+    // Straight to the API, as the owner: the create rule is what refuses it.
+    await expect(
+      context.pb.collection("team_invites").create({
+        team: team.id,
+        email: `test-${Math.random().toString(36).slice(2)}@example.com`,
+        invited_by: other.id,
+      }),
+    ).rejects.toThrow();
+
+    await context.admin.collection("users").delete(other.id);
+  });
+
+  it("holds an inviter to twenty invitations an hour", async (context) => {
+    for (let i = 0; i < 20; i++) {
+      await context.admin.collection("team_invites").create({
+        team: team.id,
+        email: `cap-${i}-${Math.random().toString(36).slice(2)}@example.com`,
+        invited_by: context.user.id,
+      });
+    }
+
+    const inviteEmail = `test-${Math.random().toString(36).slice(2)}@example.com`;
+    const response = await context.agent
+      .post(`/teams/${team.id}/invite` satisfies Match<RouteId>)
+      .type("form")
+      .send({ email: inviteEmail });
+
+    const data = devalue.parse(response.body.data);
+    expect(data.form.valid).toBe(false);
+
+    const invites = await context.admin
+      .collection("team_invites")
+      .getFullList({ filter: `team = "${team.id}"` });
+    expect(invites).toHaveLength(20);
+  });
+
   it("should return 400 for invalid email", async (context) => {
     const response = await context.agent
       .post(`/teams/${team.id}/invite` satisfies Match<RouteId>)

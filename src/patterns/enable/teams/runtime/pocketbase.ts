@@ -1,5 +1,47 @@
 import type { CollectionRulesPatch } from "../../../../core/types";
 
+/** An owner or an admin of the record's team. */
+const TEAM_ADMIN =
+  "((team.team_memberships_via_team.role ?= 'owner' || team.team_memberships_via_team.role ?= 'admin') && team.team_memberships_via_team.user ?= @request.auth.id)";
+
+/**
+ * The person an invite is for: an account that has shown it owns the invited
+ * address. PocketBase compares addresses by case, hence `:lower`; without
+ * `verified`, anyone could register the address first and read the invite.
+ */
+const INVITEE =
+  "(@request.auth.verified = true && email:lower = @request.auth.email:lower)";
+
+/** One membership per person per team, and one invite per address per team. */
+export const TEAM_MEMBERSHIPS_INDEX =
+  "CREATE UNIQUE INDEX `idx_team_memberships_team_user` ON `team_memberships` (`team`, `user`)";
+export const TEAM_INVITES_INDEX =
+  "CREATE UNIQUE INDEX `idx_team_invites_team_email` ON `team_invites` (`team`, `email` COLLATE NOCASE)";
+
+/**
+ * What an invite records besides the address: who sent it, for the hourly cap,
+ * and when it stops working. `collectionId` is the users collection, by name
+ * in a preview and by id at runtime.
+ */
+export function teamInviteFields(usersCollectionId: string) {
+  return [
+    {
+      name: "invited_by",
+      type: "relation",
+      cascadeDelete: false,
+      collectionId: usersCollectionId,
+      maxSelect: 1,
+      minSelect: 0,
+      required: false,
+    },
+    {
+      name: "expires",
+      type: "date",
+      required: false,
+    },
+  ];
+}
+
 /** Applied after all team collections are created (create-time rules are omitted). */
 export const TEAM_RULE_PATCHES: CollectionRulesPatch[] = [
   {
@@ -35,15 +77,13 @@ export const TEAM_RULE_PATCHES: CollectionRulesPatch[] = [
   },
   {
     collectionName: "team_invites",
-    listRule:
-      "email = @request.auth.email || ((team.team_memberships_via_team.role ?= 'owner' || team.team_memberships_via_team.role ?= 'admin') && team.team_memberships_via_team.user ?= @request.auth.id)",
-    viewRule:
-      "email = @request.auth.email || ((team.team_memberships_via_team.role ?= 'owner' || team.team_memberships_via_team.role ?= 'admin') && team.team_memberships_via_team.user ?= @request.auth.id)",
-    createRule:
-      "((team.team_memberships_via_team.role ?= 'owner' || team.team_memberships_via_team.role ?= 'admin') && team.team_memberships_via_team.user ?= @request.auth.id)",
+    listRule: `${INVITEE} || ${TEAM_ADMIN}`,
+    viewRule: `${INVITEE} || ${TEAM_ADMIN}`,
+    // `invited_by` is who the hourly cap is counted against, so it cannot be
+    // someone else, or left out.
+    createRule: `${TEAM_ADMIN} && invited_by = @request.auth.id`,
     updateRule: null,
-    deleteRule:
-      "((team.team_memberships_via_team.role ?= 'owner' || team.team_memberships_via_team.role ?= 'admin') && team.team_memberships_via_team.user ?= @request.auth.id)",
+    deleteRule: TEAM_ADMIN,
   },
   {
     collectionName: "team_invite_links",

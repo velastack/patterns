@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import { redirect } from "sveltekit-flash-message/server";
 import { requireUser } from "@velastack/pocketbase/auth";
+import { joinTeam } from "#lib/server/team-invites.js";
 
 export const load = async ({ params, locals }) => {
   let invite;
@@ -30,11 +31,7 @@ export const actions = {
       return error(404, "Invite link not found");
     }
 
-    await locals.admin.collection("team_memberships").create({
-      user: user.id,
-      team: invite.team,
-      role: "member",
-    });
+    await joinTeam(locals, user.id, invite.team);
 
     redirect(
       303,
