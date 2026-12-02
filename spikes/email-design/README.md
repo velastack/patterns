@@ -86,10 +86,21 @@ reads it with the superuser client; no API response carries it. `mail.sign`
 and `mail.verify` are gone from the runtime. 71 server tests and 12 unit tests
 pass.
 
+## Fifth pass (2026-12-02): auth emails with no hook
+
+`src/lib/server/mail/auth.ts` renders the auth templates in
+`src/lib/emails/auth/` once, with PocketBase's own placeholders
+(`{APP_URL}`, `{TOKEN}`) where the links go, and saves the result as the
+users collection's email templates. `src/hooks.server.ts` calls it when the
+server starts. Nothing runs when PocketBase sends: it has the finished HTML.
+The hook and the render endpoint from the first pass are removed.
+
+Run in dev against the SMTP sink: PocketBase sent the reset email from the
+Svelte template (`auth-reset.png`), and wrote the change as a migration.
+Only reset and verification are done; the other three follow the same shape.
+
 Left as found:
 
 - The subject is not translated: it lives in a `.ts` file wuchale does not read.
 - The layout prints `site.name` from `src/lib/site.ts`, so an email from a
   second site still shows the first site's name in its header.
-- The auth-email hook (`data/hooks/mail.pb.js`) is from the first pass and is
-  no longer part of the recommended first version.
