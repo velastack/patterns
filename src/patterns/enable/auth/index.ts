@@ -3,9 +3,10 @@ import { formatResult } from "../../../core/format-result";
 import { mergeResults } from "../../../core/util";
 import { generate as generateBase } from "./generate";
 import { generate as generatePreview } from "./generate.preview";
+import { withAuthEmailsNote } from "../email/notes";
 
 const SLUG = "enable-auth" as const;
-const VERSION = "1.5.1";
+const VERSION = "1.6.0";
 const SOURCE = "src/patterns/enable/auth";
 const DOCS = "/enable/auth";
 
@@ -50,7 +51,10 @@ export async function generate(options: Options) {
     options,
   );
 
-  return mergeResults([writtenBase, writtenRuntime]);
+  return withAuthEmailsNote(
+    mergeResults([writtenBase, writtenRuntime]),
+    options,
+  );
 }
 
 export default {

@@ -25,6 +25,10 @@ import { unmodifyLayoutServerLocale } from "./modifies/layout.server";
 import { unmodifyAppDts } from "./modifies/app-d-ts";
 import { unmodifyAppLayoutLanguageSelect } from "./modifies/app-layout.svelte";
 import { APP_LAYOUT_PATH } from "../../enable/i18n/modifies/app-layout.svelte";
+import {
+  MAIL_PATH,
+  modifyMailLocale,
+} from "../../enable/email/modifies/mail-locale";
 
 export async function generate(options: Options) {
   const logger = getLogger(options);
@@ -133,6 +137,15 @@ export async function generate(options: Options) {
         candidate,
         unmodifyRootLayoutLanguageSelect(candidate),
       ),
+    );
+  }
+
+  // In a project with enable-email: the wiring stops choosing a language.
+  const mailPath = path.join(options.root, MAIL_PATH);
+  if (fs.existsSync(mailPath)) {
+    logger.info("Reverting src/lib/server/mail.ts");
+    pushResult(
+      modifyOutcomeToFile(mailPath, modifyMailLocale(mailPath, "remove")),
     );
   }
 

@@ -14,6 +14,14 @@ import type { ModifyOutcome } from "../core/types";
  */
 export const TRANSLATED_LIB_FILES = ["src/lib/order.ts"];
 
+/**
+ * The modules of enable-email that carry text a reader sees: each mailer's
+ * subject. Not the tests beside them, which repeat the text to check it.
+ * Listed by enable-email in a project with i18n, and by enable-i18n in one
+ * with email.
+ */
+export const MAILER_FILES = ["src/lib/mailers/!(*.test).ts"];
+
 const FAILURE_HINT = (files: string[]) =>
   [
     "Add these to the `files` of the js adapter in wuchale.config.js:",

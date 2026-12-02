@@ -299,6 +299,15 @@ async function runCase(
       }
     }
 
+    for (const file of step.expectAbsent ?? []) {
+      if (!existsSync(path.join(project.root, file))) continue;
+      errors.push({
+        kind: "contents",
+        step: step.slug,
+        message: `${file} is still there after ${step.slug}`,
+      });
+    }
+
     for (const [file, content] of Object.entries(step.files ?? {})) {
       const full = path.join(project.root, file);
       mkdirSync(path.dirname(full), { recursive: true });

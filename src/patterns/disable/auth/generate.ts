@@ -20,6 +20,12 @@ const whatsappCreatesRaw = import.meta.glob<string>(
   { query: "?raw", import: "default", eager: true },
 );
 
+// The emails PocketBase sends, as templates: in a project with enable-email.
+const authEmailCreatesRaw = import.meta.glob<string>(
+  "../../enable/email/creates-auth/**",
+  { query: "?raw", import: "default", eager: true },
+);
+
 const AUTH_CREATES_PREFIX = "../../enable/auth/creates/";
 const AUTH_REMOTE_CREATES_PREFIX = "../../enable/auth-remote/creates/";
 const WHATSAPP_CREATES_PREFIX =
@@ -32,6 +38,9 @@ export async function generate(_options: Options) {
   }
   for (const key of Object.keys(authRemoteCreatesRaw)) {
     paths.add(appRelativePath(key, AUTH_REMOTE_CREATES_PREFIX));
+  }
+  for (const key of Object.keys(authEmailCreatesRaw)) {
+    paths.add(appRelativePath(key, "../../enable/email/creates-auth/"));
   }
   for (const key of Object.keys(whatsappCreatesRaw)) {
     paths.add(key.replace(WHATSAPP_CREATES_PREFIX, ""));

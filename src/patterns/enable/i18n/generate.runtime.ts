@@ -31,9 +31,11 @@ import {
 } from "../../../runtime/wuchale-catalog";
 import { AUTH_TRANSLATIONS } from "../auth/translations";
 import {
+  MAILER_FILES,
   TRANSLATED_LIB_FILES,
   withWuchaleJsFiles,
 } from "../../../runtime/wuchale-config";
+import { MAIL_PATH, modifyMailLocale } from "../email/modifies/mail-locale";
 
 /**
  * The `wuchale.config.js` create, with the library modules that carry
@@ -45,6 +47,8 @@ export function withLibraryTexts(root: string, creates: File[]): File[] {
   const present = TRANSLATED_LIB_FILES.filter((file) =>
     fs.existsSync(path.join(root, file)),
   );
+  // A project with enable-email: its mailers' subjects.
+  if (fs.existsSync(path.join(root, MAIL_PATH))) present.push(...MAILER_FILES);
   if (present.length === 0) return creates;
   return creates.map((file) => {
     if (!file.path.endsWith("wuchale.config.js")) return file;
@@ -143,6 +147,14 @@ export async function generate(options: Options) {
         modifyAppLayoutLanguageSelect(appLayoutPath),
       ),
     );
+  }
+
+  // In a project that already has email: what makes a mailer's `locale` mean
+  // something. enable-email adds it when it is the one to run second.
+  const mailPath = path.join(options.root, MAIL_PATH);
+  if (fs.existsSync(mailPath)) {
+    logger.info("Rendering emails in the reader's language");
+    pushResult(modifyOutcomeToFile(mailPath, modifyMailLocale(mailPath)));
   }
 
   logger.info("Updating .gitignore");

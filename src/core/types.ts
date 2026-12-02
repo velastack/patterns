@@ -45,6 +45,11 @@ export interface Features {
    */
   orders?: boolean;
   /**
+   * Outgoing email (`src/lib/server/mail.ts`, from `enable-email`). Optional
+   * so the `requires` of patterns need not mention it.
+   */
+  email?: boolean;
+  /**
    * The component kit the project has: `shadcn` is shadcn-svelte (a
    * `components.json` plus the package), `plain` is neither. Detected by the
    * caller; optional so the `requires` of patterns need not mention it, and

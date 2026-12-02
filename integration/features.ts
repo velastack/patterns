@@ -49,6 +49,7 @@ export function detectFeatures(root: string): Features {
     notifications: has("src/lib/server/notifications.ts"),
     subscriptions: has("src/lib/workflows/sync-stripe-subscriptions.ts"),
     orders: has("src/routes/webhooks/stripe/handlers/checkout"),
+    email: has("src/lib/server/mail.ts"),
     ui:
       hasComponentsJson(root) && (hasDep("shadcn-svelte") || hasDep("bits-ui"))
         ? "shadcn"
@@ -122,6 +123,7 @@ export const SLUG_TO_FEATURE: Partial<Record<string, keyof Features>> = {
   "enable-notifications": "notifications",
   "enable-subscriptions": "subscriptions",
   "enable-orders": "orders",
+  "enable-email": "email",
 };
 
 /**

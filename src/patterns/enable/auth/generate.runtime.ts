@@ -8,12 +8,16 @@ import {
   migrationDelay,
   withPocketbase,
 } from "../../../runtime/pocketbase";
-import { modifyOutcomeToFile } from "../../../runtime/modify-file";
+import {
+  modifyOutcomeToFile,
+  replaceModify,
+} from "../../../runtime/modify-file";
 import { ensureSiteFile } from "../../../runtime/site";
 
 import { modifyLayoutServer } from "./modifies/+layout.server";
 import { modifyRootLayoutSvelte } from "./modifies/root-layout.svelte";
 import { modifyHooksServer } from "./modifies/hooks.server";
+import { syncAuthEmailsAtStart } from "../email/generate.runtime";
 import { modifySidebarMenuButton } from "./modifies/sidebar-menu-button.svelte";
 import { localizeAuthPages } from "./i18n";
 
@@ -123,6 +127,11 @@ export async function generate(options: Options) {
   pushResult(
     modifyOutcomeToFile(hooksServerFile, modifyHooksServer(hooksServerFile)),
   );
+  // In a project that already has email: the app saves the auth emails to
+  // PocketBase when it starts.
+  if (options.features.email) {
+    replaceModify(modifies, syncAuthEmailsAtStart(options));
+  }
 
   logger.info("Modifying sidebar-menu-button.svelte");
   const sidebarMenuButtonFile = path.join(
