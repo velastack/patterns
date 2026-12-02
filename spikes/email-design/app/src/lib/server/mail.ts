@@ -6,23 +6,26 @@ import {
 	PB_SMTP_PASSWORD,
 	PB_SENDER_ADDRESS,
 	PB_SENDER_NAME,
+	APP_SECRET,
+	MAIL_LEASE_MS,
 	TEST
 } from '$app/env/private';
 import { dev } from '$app/env';
+import { runWithLocale } from 'wuchale/load-utils/server';
 import { site } from '#lib/site.js';
 import { getAdmin } from '#lib/server/workflows.js';
 import { createMail } from './mail/core';
 import { capture, smtp } from './mail/transports';
-import { runWithLocale } from 'wuchale/load-utils/server';
 
 /**
  * Outgoing email. Mailers live in src/lib/mailers, their templates in
- * src/lib/emails. The settings are the ones `vela enable email` writes for
- * PocketBase, so the app and PocketBase's own auth emails share one sender.
+ * src/lib/emails. The SMTP settings are the ones `vela enable email` writes
+ * for PocketBase.
  *
  * Under `vela test:server` nothing is ever sent, whatever .env holds: every
  * message is kept in the `emails` collection, where a test reads it. The same
- * happens in development until PB_SMTP_HOST is set.
+ * happens in development until PB_SMTP_HOST is set, and the text of each
+ * email is printed where `vela dev` runs.
  */
 const sends = TEST !== 'true' && !!PB_SMTP_HOST;
 
@@ -30,16 +33,32 @@ export const mail = createMail({
 	transport: sends
 		? smtp({ PB_SMTP_HOST, PB_SMTP_PORT, PB_SMTP_TLS, PB_SMTP_USERNAME, PB_SMTP_PASSWORD })
 		: capture(),
-	from: { name: PB_SENDER_NAME || site.name, address: PB_SENDER_ADDRESS || 'noreply@example.com' },
-	// Where a link in an email may point. A request's own origin is used only
-	// when it is listed here; anything else gets the first.
-	origins: dev || TEST === 'true' ? [site.url, 'http://localhost:5173'] : [site.url],
+	// Which site an email is from decides its links, its sender and, when a
+	// site has its own, its mail account. The first is the default.
+	sites: [
+		{
+			origin: site.url,
+			from: { name: PB_SENDER_NAME || site.name, address: PB_SENDER_ADDRESS || 'noreply@example.com' }
+		},
+		// SPIKE: a second site, to see the sender follow the origin.
+		{
+			origin: 'http://beta.localhost:5173',
+			from: { name: 'Acme Beta', address: 'hello@beta.example.com' }
+		}
+	],
 	admin: getAdmin as never,
-	// A workflow step has no request, so the language is set for the render alone.
-	wrap: (run, locale) => runWithLocale(locale ?? 'en', run),
-	enqueue: async (job, key) => {
+	// Signs the links in emails. A test database has no need of a real one.
+	secret: APP_SECRET || (dev || TEST === 'true' ? 'development-only' : ''),
+	lease: Number(MAIL_LEASE_MS) || undefined,
+	locale: (run, locale) => runWithLocale(locale ?? 'en', run),
+	onCapture: (message) => {
+		if (dev && TEST !== 'true') {
+			console.log(`\n[mail] not sent, kept in emails\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n`);
+		}
+	},
+	enqueue: async (job) => {
 		const { deliverEmail } = await import('#lib/workflows/deliver-email.js');
-		await deliverEmail.run(job, { idempotencyKey: `${job.mailer}:${key}` });
+		await deliverEmail.run(job, { idempotencyKey: job.key });
 	}
 });
 

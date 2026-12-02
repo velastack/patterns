@@ -27,10 +27,34 @@ crash and retry runs.
 `today.server.test.ts` records what the generated invite flow allows before
 any change.
 
-Known rough edges, left as found:
+## Second pass (2026-12-02)
 
-- `core.ts` strips Svelte's hydration comments with a pattern that misses the
-  numbered ones (`<!--[0-->`). They are harmless in a mail client.
-- A row left `sending` by a crash stays `sending`; it should be marked
-  `unknown` when the next attempt finds it.
+After review the delivery rules changed, and the code here is the second
+version:
+
+- One `emails` row per attempt, unique on `(key, attempt)`, with a lease. An
+  attempt that died before the transport was called is `failed` and retried;
+  one that died during the call is `unknown`.
+- At-least-once by default: an `unknown` attempt is followed by another, with
+  the same `Message-ID`. A mailer that sets `duplicates: 'never'` is held.
+- The key is optional and made when the email is queued.
+- `sites`: the origin an email is asked from picks its links and its sender.
+- `prepare` gets a read-only client. The invite link is an HMAC of the
+  invite's id (`APP_SECRET`), so nothing is stored or queued and every email
+  for an invite carries the same link.
+- The text part comes from `html-to-text`; all of Svelte's comments are
+  stripped.
+- Accepting an invite no longer marks the account verified.
+
+Also needs `npm i -D html-to-text @types/html-to-text`, and `APP_SECRET` and
+`MAIL_LEASE_MS` declared in `src/env.ts`. `src/lib/mailers/spike-ping.ts` and
+`src/routes/api/mail/spike` exist only to drive the race, crash and site
+runs; `post.sh` and `rows.mjs` are their helpers. 69 server tests passed.
+
+Left as found:
+
 - The subject is not translated: it lives in a `.ts` file wuchale does not read.
+- The layout prints `site.name` from `src/lib/site.ts`, so an email from a
+  second site still shows the first site's name in its header.
+- The auth-email hook (`data/hooks/mail.pb.js`) is from the first pass and is
+  no longer part of the recommended first version.

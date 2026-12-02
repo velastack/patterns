@@ -1,5 +1,11 @@
-// SPIKE: what would ship as the `@velastack/mail` package.
+// SPIKE, second pass: the mail runtime a project would have in src/lib/server.
+// Changes from the first pass: a row per attempt (no delete hand-over), a lease
+// so a dead attempt is taken over, at-least-once unless the mailer says
+// `duplicates: 'never'`, an optional key, a sender per site, a read-only
+// client in `prepare`, signed links, and html-to-text for the text part.
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { render as renderSvelte } from 'svelte/server';
+import { convert } from 'html-to-text';
 import type { Component } from 'svelte';
 import type { z } from 'zod';
 
@@ -10,6 +16,8 @@ export interface Message {
 	html: string;
 	text: string;
 	headers: Record<string, string>;
+	/** The same for every attempt at one email. A transport may pass it to a provider that dedupes. */
+	key: string;
 }
 
 export interface Transport {
@@ -19,29 +27,45 @@ export interface Transport {
 	send(message: Message): Promise<{ id?: string }>;
 }
 
-/**
- * Thrown by a transport when it knows the message was NOT accepted (could not
- * connect, bad credentials, the server refused the envelope). Anything else a
- * transport throws leaves the outcome unknown, and is never retried.
- */
-export class NotAccepted extends Error {
-	constructor(
-		message: string,
-		public cause?: unknown
-	) {
-		super(message);
-	}
+/** Thrown by a transport that knows the message was not accepted. */
+export class NotAccepted extends Error {}
+
+/** Another attempt at this email holds the lease. Retry later. */
+export class Busy extends Error {}
+
+type Row = {
+	id: string;
+	key: string;
+	attempt: number;
+	status: Status;
+	locked_until: string;
+};
+
+type Status = 'claimed' | 'sending' | 'accepted' | 'captured' | 'skipped' | 'failed' | 'unknown';
+
+type Collection = {
+	create(body: Record<string, unknown>): Promise<any>;
+	update(id: string, body: Record<string, unknown>): Promise<any>;
+	getOne(id: string, options?: any): Promise<any>;
+	getFullList(options?: any): Promise<any[]>;
+	getFirstListItem(filter: string, options?: any): Promise<any>;
+	getList(page: number, perPage: number, options?: any): Promise<any>;
+};
+type Pb = { collection(name: string): Collection; filter(expr: string, params: any): string };
+
+/** What `prepare` gets: the superuser client, reads only. */
+export interface Reader {
+	collection(name: string): Pick<Collection, 'getOne' | 'getFullList' | 'getFirstListItem' | 'getList'>;
+	filter: Pb['filter'];
 }
 
-type Pb = {
-	collection(name: string): {
-		create(body: Record<string, unknown>): Promise<any>;
-		update(id: string, body: Record<string, unknown>): Promise<any>;
-		delete(id: string): Promise<any>;
-		getFirstListItem(filter: string): Promise<any>;
-	};
-	filter(expr: string, params: Record<string, unknown>): string;
-};
+export interface Site {
+	/** The origin links point at, e.g. https://example.com */
+	origin: string;
+	from: { name?: string; address: string };
+	/** Only when this site sends through its own account. */
+	transport?: Transport;
+}
 
 export interface Prepared<Props> {
 	to: string;
@@ -53,31 +77,36 @@ export interface MailerSpec<Schema extends z.ZodType, Props extends Record<strin
 	name: string;
 	/** What a call passes, and all that is queued: ids, never records or secrets. */
 	schema: Schema;
-	/**
-	 * Runs at delivery time with a superuser client. Loads what the email
-	 * says, so a queued email reflects the data as it is when it is sent.
-	 * `null` sends nothing (the invite was cancelled, the user is gone).
-	 */
+	/** Loads what the email says, at delivery time. Reads only. `null` sends nothing. */
 	prepare(context: {
 		input: z.infer<Schema>;
-		admin: any;
+		db: Reader;
+		site: Site;
 		url: (path: string) => string;
 	}): Promise<Prepared<Props> | null>;
 	subject(props: Props): string;
 	component: Component<Props>;
-	/** Sample props, one entry per preview. */
 	previews?: Record<string, Props>;
+	/**
+	 * What to do when an earlier attempt may or may not have reached the mail
+	 * server. `tolerate` (the default) sends again: the email arrives, perhaps
+	 * twice. `never` holds it for a person.
+	 */
+	duplicates?: 'tolerate' | 'never';
 }
 
 export interface MailConfig {
 	transport: Transport;
-	from: { name?: string; address: string };
-	/** Origins a link may point at; the first is the default. */
-	origins: string[];
+	/** The first is the default. A call's origin picks one; an unknown origin gets the first. */
+	sites: Site[];
 	admin: () => Promise<Pb>;
-	/** Queues a delivery. Absent in a project without workflows. */
-	enqueue?: (job: DeliveryJob, key: string) => Promise<unknown>;
-	wrap?: (run: () => RenderedBody, locale: string | undefined) => RenderedBody | Promise<RenderedBody>;
+	secret: string;
+	/** How long an attempt may take before another may take over. Longer than any transport timeout. */
+	lease?: number;
+	enqueue?: (job: DeliveryJob) => Promise<unknown>;
+	locale?: <T>(run: () => T, locale: string | undefined) => T | Promise<T>;
+	/** Called with every message nothing was sent for, in development. */
+	onCapture?: (message: Message) => void;
 }
 
 export interface DeliveryJob {
@@ -87,173 +116,207 @@ export interface DeliveryJob {
 	origin?: string;
 }
 
-export type DeliveryStatus = 'sent' | 'captured' | 'skipped' | 'duplicate' | 'unknown';
+export type Outcome = 'accepted' | 'captured' | 'skipped' | 'duplicate' | 'unknown';
 
-interface RenderedBody {
-	html: string;
-	text: string;
-}
+const DONE: Status[] = ['accepted', 'captured', 'skipped'];
 
-const SVELTE_MARKERS = /<!--(?:\[!?|\]|)-->/g;
-
-const ENTITIES: Record<string, string> = {
-	'&amp;': '&',
-	'&lt;': '<',
-	'&gt;': '>',
-	'&quot;': '"',
-	'&#39;': "'",
-	'&nbsp;': ' '
-};
-
-/** The text/plain alternative of an email rendered by the components in src/lib/emails. */
-export function toText(html: string): string {
-	return html
-		.replace(/<(style|head|title)[\s\S]*?<\/\1>/gi, '')
-		.replace(/<[^>]+data-email-hidden[\s\S]*?<\/[a-z0-9]+>/gi, '')
-		.replace(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => {
-			const text = label.replace(/<[^>]+>/g, '').trim();
-			return text && text !== href ? `${text}: ${href}` : href;
-		})
-		.replace(/<br\s*\/?>/gi, '\n')
-		.replace(/<li\b[^>]*>/gi, '- ')
-		.replace(/<\/(p|div|h[1-6]|li|tr|table|section)>/gi, '\n\n')
-		.replace(/<[^>]+>/g, '')
-		.replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (entity) => ENTITIES[entity])
-		.split('\n')
-		.map((line) => line.replace(/[ \t]+/g, ' ').trim())
-		.join('\n')
-		.replace(/\n{3,}/g, '\n\n')
-		.trim();
-}
-
-/** A header value on one line: a CR or LF in user data cannot start a new header. */
+/** A header value on one line. */
 const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
 
+/** Everything Svelte leaves for hydration; Outlook's conditional comments stay. */
+const COMMENTS = /<!--(?!\[if\b)[\s\S]*?-->/g;
+
+export function toText(html: string): string {
+	return convert(html, {
+		wordwrap: false,
+		selectors: [
+			{ selector: '[data-email-hidden]', format: 'skip' },
+			{ selector: 'img', format: 'skip' },
+			{ selector: 'a', options: { hideLinkHrefIfSameAsText: true, linkBrackets: false } }
+		]
+	});
+}
+
 export function createMail(config: MailConfig) {
-	const origin = (wanted?: string) =>
-		wanted && config.origins.includes(wanted) ? wanted : config.origins[0];
+	const lease = config.lease ?? 120_000;
+	const siteFor = (origin?: string) =>
+		config.sites.find((site) => site.origin === origin) ?? config.sites[0];
+
+	/** A link secret that needs no storage: HMAC of the purpose and the value. */
+	function sign(purpose: string, value: string) {
+		if (!config.secret) throw new Error('APP_SECRET is not set: cannot sign a link');
+		return createHmac('sha256', config.secret).update(`${purpose}:${value}`).digest('base64url');
+	}
+	function verify(purpose: string, value: string, signature: string | null | undefined) {
+		if (!signature || !config.secret) return false;
+		const expected = Buffer.from(sign(purpose, value));
+		const given = Buffer.from(signature);
+		return expected.length === given.length && timingSafeEqual(expected, given);
+	}
 
 	async function render<Props extends Record<string, any>>(
 		spec: Pick<MailerSpec<any, Props>, 'component' | 'subject'>,
 		props: Props,
 		locale?: string
 	) {
-		const run = (): RenderedBody => {
+		const run = () => {
 			const out = renderSvelte(spec.component, { props });
-			const body = out.body.replace(SVELTE_MARKERS, '');
+			const body = out.body.replace(COMMENTS, '');
 			const html =
 				`<!doctype html><html lang="${locale ?? 'en'}"><head><meta charset="utf-8">` +
 				`<meta name="viewport" content="width=device-width">` +
 				`<meta name="color-scheme" content="light dark">${out.head}</head>` +
 				`<body style="margin:0">${body}</body></html>`;
-			return { html, text: toText(body) };
+			return { subject: oneLine(spec.subject(props)), html, text: toText(body) };
 		};
-		const body = config.wrap ? await config.wrap(run, locale) : run();
-		return { subject: oneLine(spec.subject(props)), ...body };
+		const rendered = await (config.locale ? config.locale(run, locale) : run());
+		// A blank email must never go out looking like a success.
+		if (!rendered.subject || !rendered.text.trim()) {
+			throw new Error('The email rendered empty');
+		}
+		return rendered;
 	}
 
-	/** One row per key in `emails`: creating it is the claim, and only one caller can. */
-	async function claim(admin: Pb, key: string, mailer: string) {
+	/**
+	 * This attempt's row, or the reason there is none. One row per attempt, and
+	 * a unique index on (key, attempt): of two callers that both decide to make
+	 * attempt n, one create succeeds.
+	 */
+	async function claim(
+		admin: Pb,
+		key: string,
+		mailer: string,
+		duplicates: 'tolerate' | 'never'
+	): Promise<Row | Outcome> {
 		const emails = admin.collection('emails');
-		for (let round = 0; round < 2; round++) {
-			try {
-				return await emails.create({ key, mailer, status: 'sending' });
-			} catch (error: any) {
-				if (error?.response?.data?.key?.code !== 'validation_not_unique') throw error;
+		const rows: Row[] = await emails.getFullList({
+			filter: admin.filter('key = {:key}', { key }),
+			sort: 'attempt'
+		});
+		if (rows.some((row) => DONE.includes(row.status))) return 'duplicate';
+
+		const last = rows.at(-1);
+		if (last?.status === 'unknown' && duplicates === 'never') return 'unknown';
+		if (last && (last.status === 'claimed' || last.status === 'sending')) {
+			if (new Date(last.locked_until).getTime() > Date.now()) {
+				throw new Busy(`Attempt ${last.attempt} at ${key} is still running`);
 			}
-			const existing = await emails
-				.getFirstListItem(admin.filter('key = {:key}', { key }))
-				.catch(() => null);
-			// Only a send known to have failed gives the key back. Deleting the row
-			// is the hand-over: of two callers, one delete succeeds.
-			if (existing?.status !== 'failed') return null;
-			try {
-				await emails.delete(existing.id);
-			} catch {
-				return null;
-			}
+			// Its lease ran out. Before the transport was called nothing can have
+			// left; after, we cannot know.
+			const status = last.status === 'claimed' ? 'failed' : 'unknown';
+			await emails.update(last.id, { status, error: 'The attempt did not finish' });
+			if (status === 'unknown' && duplicates === 'never') return 'unknown';
 		}
-		return null;
+
+		const attempt = rows.length + 1;
+		try {
+			return await emails.create({
+				key,
+				attempt,
+				mailer,
+				status: 'claimed',
+				locked_until: new Date(Date.now() + lease).toISOString()
+			});
+		} catch (error) {
+			const taken = await emails
+				.getFirstListItem(admin.filter('key = {:key} && attempt = {:attempt}', { key, attempt }))
+				.catch(() => null);
+			if (taken) throw new Busy(`Attempt ${attempt} at ${key} was taken`);
+			throw error;
+		}
 	}
 
 	async function deliver<Schema extends z.ZodType, Props extends Record<string, any>>(
 		spec: MailerSpec<Schema, Props>,
 		rawInput: unknown,
-		options: { key: string; origin?: string }
-	): Promise<{ status: DeliveryStatus; id?: string }> {
+		options: { key?: string; origin?: string } = {}
+	): Promise<{ status: Outcome; id?: string }> {
 		const input = spec.schema.parse(rawInput);
+		const key = options.key ?? randomUUID();
+		const duplicates = spec.duplicates ?? 'tolerate';
 		const admin = await config.admin();
 		const emails = admin.collection('emails');
-		const row = await claim(admin, options.key, spec.name);
-		if (!row) return { status: 'duplicate' };
 
-		let prepared: Prepared<Props> | null;
+		const row = await claim(admin, key, spec.name, duplicates);
+		if (typeof row === 'string') return { status: row };
+
+		const site = siteFor(options.origin);
+		const transport = site.transport ?? config.transport;
 		let message: Message;
 		try {
-			const base = origin(options.origin);
-			prepared = await spec.prepare({
+			const db: Reader = {
+				filter: admin.filter.bind(admin),
+				collection: (name) => {
+					const c = admin.collection(name);
+					return {
+						getOne: c.getOne.bind(c),
+						getFullList: c.getFullList.bind(c),
+						getFirstListItem: c.getFirstListItem.bind(c),
+						getList: c.getList.bind(c)
+					};
+				}
+			};
+			const prepared = await spec.prepare({
 				input,
-				admin,
-				url: (path) => new URL(path, base).href
+				db,
+				site,
+				url: (path) => new URL(path, site.origin).href
 			});
 			if (!prepared) {
 				await emails.update(row.id, { status: 'skipped' });
 				return { status: 'skipped', id: row.id };
 			}
 			const rendered = await render(spec, prepared.props, prepared.locale);
-			const domain = config.from.address.split('@')[1];
+			const domain = site.from.address.split('@')[1];
 			message = {
-				from: config.from.name
-					? `"${oneLine(config.from.name).replace(/["\\]/g, '')}" <${config.from.address}>`
-					: config.from.address,
+				from: site.from.name
+					? `"${oneLine(site.from.name).replace(/["\\]/g, '')}" <${site.from.address}>`
+					: site.from.address,
 				to: oneLine(prepared.to),
 				...rendered,
+				key,
 				headers: {
-					// The same email, sent twice by accident, carries the same id.
-					'Message-ID': `<${row.id}@${domain}>`,
-					'X-Entity-Ref-ID': row.id,
+					// From the key, so a second attempt at the same email carries the same id.
+					'Message-ID': `<${createHash('sha256').update(key).digest('hex').slice(0, 32)}@${domain}>`,
 					'Auto-Submitted': 'auto-generated'
 				}
 			};
+			await emails.update(row.id, {
+				status: 'sending',
+				to: message.to,
+				subject: message.subject,
+				locale: prepared.locale ?? '',
+				site: site.origin,
+				transport: transport.name
+			});
 		} catch (error) {
-			// Nothing was handed to a transport: the key is free to try again.
+			// The transport was never called: safe to try again.
 			await emails.update(row.id, { status: 'failed', error: String(error) }).catch(() => {});
 			throw error;
 		}
 
-		const common = {
-			to: message.to,
-			subject: message.subject,
-			locale: prepared.locale ?? '',
-			transport: config.transport.name
-		};
 		let result: { id?: string };
 		try {
-			result = await config.transport.send(message);
+			result = await transport.send(message);
 		} catch (error) {
-			if (error instanceof NotAccepted) {
-				await emails
-					.update(row.id, { ...common, status: 'failed', error: error.message })
-					.catch(() => {});
-				throw error;
-			}
+			const known = error instanceof NotAccepted;
 			await emails
-				.update(row.id, { ...common, status: 'unknown', error: String(error) })
+				.update(row.id, { status: known ? 'failed' : 'unknown', error: String(error) })
 				.catch(() => {});
+			if (known || duplicates === 'tolerate') throw error;
 			return { status: 'unknown', id: row.id };
 		}
 
-		const status = config.transport.delivers ? 'sent' : 'captured';
-		// If this write is lost the row stays `sending`, which is never sent again.
+		const status = transport.delivers ? 'accepted' : 'captured';
 		await emails
 			.update(row.id, {
-				...common,
 				status,
 				provider_id: result.id ?? '',
 				sent: new Date().toISOString(),
-				...(config.transport.delivers ? {} : { html: message.html, text: message.text })
+				...(transport.delivers ? {} : { html: message.html, text: message.text })
 			})
 			.catch(() => {});
+		if (!transport.delivers) config.onCapture?.(message);
 		return { status, id: row.id };
 	}
 
@@ -261,23 +324,33 @@ export function createMail(config: MailConfig) {
 		spec: MailerSpec<Schema, Props>
 	) {
 		type Input = z.input<Schema>;
-		type Options = { key: string; origin?: string };
+		type Options = { key?: string; origin?: string };
 		return {
 			...spec,
-			/** Sends in this call. Resolves once the transport has the message. */
-			deliver: (input: Input, options: Options) => deliver(spec, input, options),
-			/** Queues the send as a workflow run and returns at once. */
-			deliverLater: async (input: Input, options: Options) => {
+			/** Sends in this call and says how it went. */
+			deliver: (input: Input, options?: Options) => deliver(spec, input, options),
+			/**
+			 * Queues the send and returns. The key is made here, once, so however
+			 * often the step behind it runs, it is the same email. Pass `key` only
+			 * when the caller itself may run twice for one event.
+			 */
+			deliverLater: async (input: Input, options: Options = {}) => {
 				spec.schema.parse(input);
 				if (!config.enqueue) throw new Error('deliverLater needs workflows');
-				await config.enqueue(
-					{ mailer: spec.name, input, key: options.key, origin: options.origin },
-					options.key
-				);
+				const key = options.key ?? randomUUID();
+				await config.enqueue({ mailer: spec.name, input, key, origin: options.origin });
+				return { key };
 			},
 			render: (props: Props, locale?: string) => render(spec, props, locale)
 		};
 	}
 
-	return { defineMailer, render, origin, configured: config.transport.delivers };
+	return {
+		defineMailer,
+		render,
+		sign,
+		verify,
+		siteFor,
+		configured: config.transport.delivers
+	};
 }

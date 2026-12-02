@@ -5,7 +5,7 @@ import { superValidate } from 'sveltekit-superforms';
 import { teamSchema } from '#lib/schemas/team.js';
 import { setPocketbaseErrors } from '@velastack/pocketbase/form';
 import { requireUser } from '@velastack/pocketbase/auth';
-import { teamInvite } from '#lib/mailers/team-invite.js';
+import { INVITE_DAYS, teamInvite } from '#lib/mailers/team-invite.js';
 
 export const actions = {
 	updateTeam: async ({ locals, params, request, cookies }) => {
@@ -64,16 +64,9 @@ export const actions = {
 			: null;
 		if (!invite) return error(404, 'Invite not found');
 
-		// At most one email per invite per minute, and five in all.
-		const last = await locals.admin
-			.collection('emails')
-			.getFirstListItem(
-				locals.admin.filter('key ~ {:prefix}', { prefix: `team-invite:${invite.id}:%` }),
-				{ sort: '-created' }
-			)
-			.catch(() => null);
-		const recent = last && Date.now() - new Date(last.created).getTime() < 60_000;
-		if (recent || invite.sends >= 5) {
+		// At most one email a minute and five in all, counted on the invite.
+		const last = invite.last_sent ? new Date(invite.last_sent).getTime() : 0;
+		if (Date.now() - last < 60_000 || invite.sends >= 5) {
 			redirect(
 				303,
 				`/teams/${params.id}`,
@@ -82,17 +75,18 @@ export const actions = {
 			);
 		}
 
-		const sends = invite.sends + 1;
-		await locals.admin.collection('team_invites').update(invite.id, { sends });
-		await teamInvite.deliverLater(
-			{ inviteId: invite.id },
-			{ key: `team-invite:${invite.id}:${sends}`, origin: url.origin }
-		);
+		const now = new Date();
+		await locals.admin.collection('team_invites').update(invite.id, {
+			sends: invite.sends + 1,
+			last_sent: now.toISOString(),
+			expires: new Date(now.getTime() + INVITE_DAYS * 86_400_000).toISOString()
+		});
+		await teamInvite.deliverLater({ inviteId: invite.id, locale: locals.locale }, { origin: url.origin });
 
 		redirect(
 			303,
 			`/teams/${params.id}`,
-			{ type: 'toast', message: `Invitation sent again to ${invite.email}` },
+			{ type: 'toast', message: `Invitation on its way to ${invite.email} again` },
 			cookies
 		);
 	},

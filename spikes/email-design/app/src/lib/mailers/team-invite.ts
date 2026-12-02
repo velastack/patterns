@@ -1,32 +1,24 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { mail } from '#lib/server/mail.js';
 import TeamInvite from '#lib/emails/team-invite.svelte';
 
 export const INVITE_DAYS = 7;
 
-export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-
 export const teamInvite = mail.defineMailer({
 	name: 'team-invite',
 	schema: z.object({ inviteId: z.string(), locale: z.string().optional() }),
-	async prepare({ input, admin, url }) {
-		const invite = await admin
+	async prepare({ input, db, url }) {
+		const invite = await db
 			.collection('team_invites')
 			.getOne(input.inviteId, { expand: 'team,invited_by' })
 			.catch(() => null);
 		// Cancelled between the click and the send.
 		if (!invite) return null;
 
-		// The link's secret is made here, as the email is sent, and only its hash
-		// is stored: it is in no queue, no log and no API response.
-		const token = randomBytes(32).toString('base64url');
-		await admin.collection('team_invites').update(invite.id, {
-			token: hashToken(token),
-			expires: new Date(Date.now() + INVITE_DAYS * 86_400_000).toISOString()
-		});
-
 		const inviter = invite.expand?.invited_by;
+		// The link's secret is a signature of the invite's id. Nothing is stored
+		// and nothing is queued, and every email for this invite carries the same link.
+		const token = mail.sign('team-invite', invite.id);
 		return {
 			to: invite.email,
 			locale: input.locale,

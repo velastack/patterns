@@ -1,11 +1,12 @@
-// SPIKE: what would ship as `@velastack/mail/testing`.
+// SPIKE: the test helper a project would have beside test/setup.ts.
 import type { TestContext } from '@velastack/pocketbase/testing';
 
-export interface CapturedEmail {
+export interface Email {
 	id: string;
 	key: string;
+	attempt: number;
 	mailer: string;
-	status: 'sending' | 'sent' | 'captured' | 'skipped' | 'failed' | 'unknown';
+	status: 'claimed' | 'sending' | 'accepted' | 'captured' | 'skipped' | 'failed' | 'unknown';
 	to: string;
 	subject: string;
 	html: string;
@@ -14,14 +15,15 @@ export interface CapturedEmail {
 	links: string[];
 }
 
-const DONE = 'status != "sending"';
-
-/** Every email that matches, oldest first. Under `vela test:server` nothing is sent; all of it is here. */
+/**
+ * Every email that got as far as a transport or was skipped, oldest first.
+ * Under `vela test:server` nothing is sent; all of it is here.
+ */
 export async function emails(
 	admin: TestContext['admin'],
 	where: { to?: string; mailer?: string } = {}
-): Promise<CapturedEmail[]> {
-	const parts = [DONE];
+): Promise<Email[]> {
+	const parts = ['(status = "captured" || status = "accepted" || status = "skipped")'];
 	if (where.to) parts.push(admin.filter('to = {:to}', { to: where.to }));
 	if (where.mailer) parts.push(admin.filter('mailer = {:mailer}', { mailer: where.mailer }));
 	const rows = await (admin as any)
@@ -33,12 +35,12 @@ export async function emails(
 	}));
 }
 
-/** The next matching email, waiting for a queued delivery to run. */
+/** The nth matching email, waiting for a queued delivery to run. */
 export async function waitForEmail(
 	admin: TestContext['admin'],
 	where: { to?: string; mailer?: string },
 	{ timeout = 10_000, count = 1 } = {}
-): Promise<CapturedEmail> {
+): Promise<Email> {
 	const until = Date.now() + timeout;
 	for (;;) {
 		const found = await emails(admin, where);

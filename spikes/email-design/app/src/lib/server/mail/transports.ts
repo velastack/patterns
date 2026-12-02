@@ -36,7 +36,13 @@ export function smtp(env: SmtpEnv): Transport {
 					subject: message.subject,
 					html: message.html,
 					text: message.text,
-					headers: message.headers,
+					headers: {
+						...message.headers,
+						// Resend drops a second message with the same key for 24 hours.
+						...(env.PB_SMTP_HOST === 'smtp.resend.com'
+							? { 'Resend-Idempotency-Key': message.key }
+							: {})
+					},
 					messageId: message.headers['Message-ID']
 				});
 				return { id: info.messageId };
