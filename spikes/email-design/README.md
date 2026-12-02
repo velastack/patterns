@@ -51,6 +51,32 @@ Also needs `npm i -D html-to-text @types/html-to-text`, and `APP_SECRET` and
 `src/routes/api/mail/spike` exist only to drive the race, crash and site
 runs; `post.sh` and `rows.mjs` are their helpers. 69 server tests passed.
 
+## Third pass (2026-12-02): the files a pattern would generate
+
+The runtime is no longer one file standing in for a package. It is split into
+the files `enable/email` would write into a project, each one a seam:
+
+- `src/lib/server/mail.ts`: the wiring. Sites, transport, secret, locale.
+- `src/lib/server/mail/mailer.ts`: `defineMailer`, `deliver`, `deliverLater`.
+- `src/lib/server/mail/deliver.ts`: the delivery rules, with no dependency on
+  PocketBase, SMTP or Svelte. `deliver.test.ts` runs them against fakes.
+- `src/lib/server/mail/log.ts`: the attempts, in PocketBase.
+- `src/lib/server/mail/render.ts`: a template to HTML and text. `render.test.ts`
+  holds the promises a replacement has to keep.
+- `src/lib/server/mail/transport.ts`: `smtp` and `capture`.
+
+`src/lib/mailers/welcome.ts`, `src/lib/emails/welcome.svelte` and
+`welcome.server.test.ts` are what `vela generate mailer welcome` would write.
+
+`swap-better-svelte-email/` is the renderer seam used: its `render.ts` in place
+of the project's, `better-svelte-email` installed, and
+`ssr: { noExternal: ['@better-svelte-email/server', '@better-svelte-email/components'] }`
+in `vite.config.ts`. With only that, all 72 server tests passed (run with
+`SWAPPED=1` to include the Tailwind one) and Tailwind classes came out inline.
+
+With the default renderer: 12 unit tests and 71 server tests pass, and
+`vela build` succeeds.
+
 Left as found:
 
 - The subject is not translated: it lives in a `.ts` file wuchale does not read.

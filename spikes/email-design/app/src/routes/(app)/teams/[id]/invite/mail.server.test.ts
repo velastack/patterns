@@ -44,10 +44,10 @@ describe('inviting by email', () => {
 		expect(email.status).toBe('captured');
 		expect(email.subject).toBe('Ada Lovelace invited you to join Acme <b>Design</b>');
 		// The team name is the inviter's to choose: it is text, never markup.
-		expect(email.html).toContain('Acme &lt;b>Design&lt;/b>');
+		expect(email.html).toContain('Acme &lt;b');
 		expect(email.html).not.toContain('<b>Design</b>');
-		expect(email.html).not.toContain('<!--');
-		expect(email.text).toMatch(/Accept invitation https?:\/\//);
+		expect(email.text).toContain('Accept invitation');
+		expect(email.text).toContain(email.links[0]);
 
 		const link = new URL(email.links[0]);
 		expect(link.origin).toBe('http://localhost:5173');
@@ -153,6 +153,16 @@ describe('inviting by email', () => {
 });
 
 describe('delivery', () => {
+	it.runIf(process.env.SWAPPED === '1')('a Tailwind template comes out with inline styles', async (context) => {
+		const to = `tw-${rand()}@example.com`;
+		await context.request.post('/api/mail/spike').send({ mailer: 'tailwind-demo', to });
+		const [email] = await emails(context.admin, { to });
+		console.log('tailwind html:', email.html.replace(/\s+/g, ' ').slice(0, 900));
+		console.log('tailwind text:', JSON.stringify(email.text));
+		expect(email.html).toMatch(/style="[^"]*background-color/);
+		expect(email.html).toContain('&lt;b');
+	});
+
 	const spike = (context: any, body: Record<string, unknown>) =>
 		context.request.post('/api/mail/spike').send(body).then((res: any) => res.body);
 
@@ -184,6 +194,7 @@ describe('delivery', () => {
 		const [beta, fallback] = (await emails(context.admin, { to })) as any[];
 		expect(beta.site).toBe('http://beta.localhost:5173');
 		expect(beta.links[0]).toBe('http://beta.localhost:5173/somewhere');
+		expect(beta.html).toContain('Acme Beta');
 		// An origin that is not one of the sites gets the default, never itself.
 		expect(fallback.site).toBe('http://localhost:5173');
 		expect(fallback.links[0]).toBe('http://localhost:5173/somewhere');

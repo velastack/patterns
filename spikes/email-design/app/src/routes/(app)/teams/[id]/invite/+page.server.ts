@@ -72,7 +72,7 @@ export const actions = {
 			`/teams/${params.id}`,
 			{
 				type: 'toast',
-				message: mail.configured
+				message: mail.sends
 					? `Invitation on its way to ${email}`
 					: `Invitation created. Email is not set up, so nothing was sent: copy the link and share it.`
 			},

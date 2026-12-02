@@ -16,15 +16,18 @@ const body = z.object({
 	origin: z.string().optional()
 });
 
+const resetMailer = mail.defineMailer({
+	name: 'auth-password-reset',
+	schema: z.object({}),
+	prepare: async () => null,
+	subject: () => 'Reset your password',
+	component: PasswordReset
+});
+
 export const POST = async ({ request }) => {
 	const parsed = body.safeParse(await request.json());
 	if (!parsed.success) error(400, 'Bad request');
 	const { token, record, origin } = parsed.data;
-	const resetUrl = new URL(`/confirm-reset/${token}`, mail.origin(origin)).href;
-	return json(
-		await mail.render(
-			{ component: PasswordReset, subject: () => 'Reset your password' },
-			{ name: record.name ?? '', resetUrl }
-		)
-	);
+	const resetUrl = new URL(`/confirm-reset/${token}`, mail.siteFor(origin).origin).href;
+	return json(await resetMailer.render({ name: record.name ?? '', resetUrl }, { origin }));
 };

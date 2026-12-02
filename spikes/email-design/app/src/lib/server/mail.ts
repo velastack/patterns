@@ -14,48 +14,56 @@ import { dev } from '$app/env';
 import { runWithLocale } from 'wuchale/load-utils/server';
 import { site } from '#lib/site.js';
 import { getAdmin } from '#lib/server/workflows.js';
-import { createMail } from './mail/core';
-import { capture, smtp } from './mail/transports';
+import { createMail } from './mail/mailer';
+import { pocketbaseLog } from './mail/log';
+import { capture, smtp } from './mail/transport';
 
 /**
- * Outgoing email. Mailers live in src/lib/mailers, their templates in
- * src/lib/emails. The SMTP settings are the ones `vela enable email` writes
- * for PocketBase.
+ * Outgoing email. Define a mailer in src/lib/mailers with `mail.defineMailer`,
+ * write its template in src/lib/emails, and send with `deliverLater()`.
+ *
+ * The parts are in src/lib/server/mail and are yours to change: how a template
+ * becomes HTML (render.ts), how a message leaves (transport.ts), what happens
+ * when a send is retried (deliver.ts), where attempts are kept (log.ts).
  *
  * Under `vela test:server` nothing is ever sent, whatever .env holds: every
  * message is kept in the `emails` collection, where a test reads it. The same
- * happens in development until PB_SMTP_HOST is set, and the text of each
- * email is printed where `vela dev` runs.
+ * happens in development until PB_SMTP_HOST is set, and each email is printed
+ * where `vela dev` runs.
  */
-const sends = TEST !== 'true' && !!PB_SMTP_HOST;
+const testing = TEST === 'true';
+const sends = !testing && !!PB_SMTP_HOST;
+
+const transport = sends
+	? smtp({
+			host: PB_SMTP_HOST,
+			port: PB_SMTP_PORT,
+			tls: PB_SMTP_TLS,
+			username: PB_SMTP_USERNAME,
+			password: PB_SMTP_PASSWORD
+		})
+	: capture((message) => {
+			if (dev && !testing) {
+				console.log(`\n[mail] not sent\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n`);
+			}
+		});
+
+const sender = PB_SENDER_ADDRESS || 'noreply@example.com';
 
 export const mail = createMail({
-	transport: sends
-		? smtp({ PB_SMTP_HOST, PB_SMTP_PORT, PB_SMTP_TLS, PB_SMTP_USERNAME, PB_SMTP_PASSWORD })
-		: capture(),
-	// Which site an email is from decides its links, its sender and, when a
-	// site has its own, its mail account. The first is the default.
+	// Which site an email is from decides its links and its sender. The origin a
+	// call passes picks one; any other origin gets the first.
 	sites: [
-		{
-			origin: site.url,
-			from: { name: PB_SENDER_NAME || site.name, address: PB_SENDER_ADDRESS || 'noreply@example.com' }
-		},
+		{ name: site.name, origin: site.url, from: `"${PB_SENDER_NAME || site.name}" <${sender}>` },
 		// SPIKE: a second site, to see the sender follow the origin.
-		{
-			origin: 'http://beta.localhost:5173',
-			from: { name: 'Acme Beta', address: 'hello@beta.example.com' }
-		}
+		{ name: 'Acme Beta', origin: 'http://beta.localhost:5173', from: '"Acme Beta" <hello@beta.example.com>' }
 	],
-	admin: getAdmin as never,
-	// Signs the links in emails. A test database has no need of a real one.
-	secret: APP_SECRET || (dev || TEST === 'true' ? 'development-only' : ''),
+	transport,
+	log: pocketbaseLog(getAdmin as never),
+	db: getAdmin as never,
+	secret: APP_SECRET || (dev || testing ? 'development-only' : ''),
 	lease: Number(MAIL_LEASE_MS) || undefined,
-	locale: (run, locale) => runWithLocale(locale ?? 'en', run),
-	onCapture: (message) => {
-		if (dev && TEST !== 'true') {
-			console.log(`\n[mail] not sent, kept in emails\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n`);
-		}
-	},
+	withLocale: (locale, fn) => runWithLocale(locale ?? 'en', fn),
 	enqueue: async (job) => {
 		const { deliverEmail } = await import('#lib/workflows/deliver-email.js');
 		await deliverEmail.run(job, { idempotencyKey: job.key });

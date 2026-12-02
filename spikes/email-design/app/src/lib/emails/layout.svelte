@@ -1,10 +1,13 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { site } from '#lib/site.js';
+	import { getContext } from 'svelte';
 
 	// Every email is this table: one centred column, inline styles only, since
 	// Gmail drops <style> in places and Outlook ignores most of CSS.
 	let { preheader = '', children }: { preheader?: string; children: Snippet } = $props();
+
+	// Which site this email is from: set by src/lib/server/mail/render.ts.
+	const { site } = getContext<{ site: { name: string; origin: string } }>('mail');
 </script>
 
 {#if preheader}

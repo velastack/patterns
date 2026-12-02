@@ -11,7 +11,7 @@ export interface Email {
 	subject: string;
 	html: string;
 	text: string;
-	/** Every absolute link in the text part, in order. */
+	/** Every link in the HTML part, in order. */
 	links: string[];
 }
 
@@ -31,7 +31,10 @@ export async function emails(
 		.getFullList({ filter: parts.join(' && '), sort: 'created' });
 	return rows.map((row: any) => ({
 		...row,
-		links: [...String(row.text).matchAll(/https?:\/\/\S+/g)].map((match) => match[0])
+		// From the HTML part: the text part's shape is the renderer's business.
+		links: [...String(row.html).matchAll(/href="([^"]+)"/g)].map((match) =>
+			match[1].replaceAll('&amp;', '&')
+		)
 	}));
 }
 

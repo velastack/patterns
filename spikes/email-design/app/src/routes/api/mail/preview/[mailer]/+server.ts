@@ -9,7 +9,10 @@ export const GET = async ({ params, url }) => {
 	const name = url.searchParams.get('preview') ?? 'default';
 	const props = mailer?.previews?.[name];
 	if (!props) error(404);
-	const rendered = await mailer.render(props, url.searchParams.get('locale') ?? undefined);
+	const rendered = await mailer.render(props, {
+		locale: url.searchParams.get('locale') ?? undefined,
+		origin: url.searchParams.get('origin') ?? undefined
+	});
 	if (url.searchParams.get('part') === 'html') {
 		return new Response(rendered.html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 	}
