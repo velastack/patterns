@@ -1,6 +1,6 @@
 import type { Options, Result } from "../../../core/types";
 import { appRelativePath, languageFromPath } from "../../../core/util";
-import { TEAMS_PREVIEW_COLLECTIONS } from "./runtime/collections";
+import { teamsPreviewCollections } from "./runtime/collections";
 
 const previewRaw = import.meta.glob<string>("./preview-modifies/**", {
   query: "?raw",
@@ -10,7 +10,7 @@ const previewRaw = import.meta.glob<string>("./preview-modifies/**", {
 
 const PREVIEW_PREFIX = "./preview-modifies/";
 
-export async function generate(_options: Options) {
+export async function generate(options: Options) {
   const modifies = Object.entries(previewRaw)
     .map(([key, content]) => {
       const path = appRelativePath(key, PREVIEW_PREFIX);
@@ -29,7 +29,7 @@ export async function generate(_options: Options) {
     deletes: [],
     components: [],
     packages: [],
-    collections: TEAMS_PREVIEW_COLLECTIONS,
+    collections: teamsPreviewCollections(options.features.email === true),
     collectionPatches: [],
     collectionDrops: [],
   } satisfies Result;

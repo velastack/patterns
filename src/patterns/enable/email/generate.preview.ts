@@ -3,6 +3,7 @@ import { appRelativePath, languageFromPath } from "../../../core/util";
 import { envVarsFile } from "../../../runtime/env-vars-file";
 import { WORKFLOWS_ENV_VARS } from "../workflows/env-vars";
 import { EMAIL_ENV_VARS } from "./env-vars";
+import { teamInviteEmailFields } from "../teams/runtime/pocketbase";
 
 const previewRaw = import.meta.glob<string>("./preview-modifies/**", {
   query: "?raw",
@@ -43,7 +44,18 @@ export async function generate(options: Options) {
     components: [],
     packages: [],
     collections: [],
-    collectionPatches: [],
+    // In a project with teams: what a sent invitation keeps on its record.
+    collectionPatches: options.features.teams
+      ? [
+          {
+            collectionName: "team_invites",
+            changes: teamInviteEmailFields().map((field) => ({
+              op: "add" as const,
+              field,
+            })),
+          },
+        ]
+      : [],
     collectionDrops: [],
   } satisfies Result;
 }

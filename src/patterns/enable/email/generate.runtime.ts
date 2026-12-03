@@ -12,6 +12,7 @@ import {
 import { EMAIL_ENV_VARS } from "./env-vars";
 import { modifyHooksServerAuthEmails } from "./modifies/hooks.server";
 import { MAIL_PATH, withMailLocale } from "./modifies/mail-locale";
+import { translateTeamInvite } from "../teams/i18n";
 
 /** A project with enable-i18n, by the file it wrote. */
 export function hasI18n(root: string): boolean {
@@ -44,6 +45,31 @@ export function syncAuthEmailsAtStart(options: Options): File | null {
   );
 }
 
+/**
+ * What a team's invitation needs to be sent, in a project that has teams: the
+ * fields on `team_invites`, and the email's Spanish. The files are in
+ * `teamEmailCreates()`.
+ */
+export async function sendTeamInvitesByEmail(
+  options: Options,
+): Promise<{ creates: File[]; modifies: File[] }> {
+  const logger = getLogger(options);
+  const creates: File[] = [];
+  const modifies: File[] = [];
+
+  const { withPocketbase } = await import("../../../runtime/pocketbase");
+  const { addInviteEmailFields } = await import("../teams/runtime/upgrade");
+  await withPocketbase(options.root, async (pb) => {
+    creates.push(...(await addInviteEmailFields(pb, options, logger)));
+  });
+
+  const translated = translateTeamInvite(options);
+  if (translated.create) creates.push(translated.create);
+  if (translated.modify) modifies.push(translated.modify);
+
+  return { creates, modifies };
+}
+
 /** Lists the mailers for wuchale's js adapter, in a project with enable-i18n. */
 export function translateMailers(options: Options): File | null {
   if (!hasI18n(options.root)) return null;
@@ -70,6 +96,12 @@ export async function generate(options: Options) {
 
   if (options.features.auth) push(syncAuthEmailsAtStart(options));
   push(translateMailers(options));
+
+  if (options.features.teams) {
+    const invites = await sendTeamInvitesByEmail(options);
+    creates.push(...invites.creates);
+    modifies.push(...invites.modifies);
+  }
 
   // The sender and the links of an email come from `site`.
   const siteFile = await ensureSiteFile(options);

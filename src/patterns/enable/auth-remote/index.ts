@@ -6,7 +6,7 @@ import { generate as generatePreview } from "./generate.preview";
 import { withAuthEmailsNote } from "../email/notes";
 
 const SLUG = "enable-auth-remote" as const;
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 const SOURCE = "src/patterns/enable/auth-remote";
 const DOCS = "/enable/auth-remote";
 

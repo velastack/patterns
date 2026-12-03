@@ -4,10 +4,10 @@ import { mergeResults, withNotes } from "../../../core/util";
 import { generate as generateWorkflowsBase } from "../workflows/generate";
 import { generate as generateBase } from "./generate";
 import { generate as generatePreview } from "./generate.preview";
-import { AUTH_EMAILS_NOTE } from "./notes";
+import { AUTH_EMAILS_NOTE, TEAM_INVITES_NOTE } from "./notes";
 
 const SLUG = "enable-email" as const;
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const SOURCE = "src/patterns/enable/email";
 const DOCS = "/enable/email";
 
@@ -21,6 +21,7 @@ export async function generate(options: Options) {
   const notes = [
     ...(options.input.configured === true ? [] : NOTES),
     ...(options.features.auth ? [AUTH_EMAILS_NOTE] : []),
+    ...(options.features.teams ? [TEAM_INVITES_NOTE] : []),
   ];
 
   if (options.env === "preview") {
@@ -66,7 +67,7 @@ export default {
   plan: "open",
   title: "Enable email",
   summary:
-    "Adds outgoing email as code the app owns: mailers in src/lib/mailers, Svelte templates with a shared layout, delivery through a workflow run that retries, previews at /dev/mail, and a test helper that reads what was not sent. With auth, the emails PocketBase sends come from the same templates.",
+    "Adds outgoing email as code the app owns: mailers in src/lib/mailers, Svelte templates with a shared layout, delivery through a workflow run that retries, previews at /dev/mail, and a test helper that reads what was not sent. With auth, the emails PocketBase sends come from the same templates. With teams, invitations are sent by email.",
   requires: {
     auth: false,
     api: false,

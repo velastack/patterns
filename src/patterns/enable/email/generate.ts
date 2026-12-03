@@ -1,6 +1,7 @@
 import type { File, Options, Result } from "../../../core/types";
 import { filesFromGlob } from "../../../core/util";
 import { spec } from "../../../core/versions";
+import { teamEmailCreates } from "../teams/email";
 
 const createsRaw = import.meta.glob<string>("./creates/**", {
   query: "?raw",
@@ -45,6 +46,9 @@ export function authEmailCreates(): File[] {
 export async function generate(options: Options) {
   const creates = emailCreates();
   if (options.features.auth) creates.push(...authEmailCreates());
+  // In a project that already has teams: the invitation, sent by email.
+  // enable-teams writes the same files when it is the one to run second.
+  if (options.features.teams) creates.push(...teamEmailCreates());
 
   return {
     creates: creates.sort((a, b) => a.path.localeCompare(b.path)),

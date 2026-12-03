@@ -30,6 +30,7 @@ import {
   withTranslations,
 } from "../../../runtime/wuchale-catalog";
 import { AUTH_TRANSLATIONS } from "../auth/translations";
+import { TEAM_INVITE_TRANSLATIONS } from "../teams/translations";
 import {
   MAILER_FILES,
   TRANSLATED_LIB_FILES,
@@ -177,9 +178,13 @@ export async function generate(options: Options) {
 
   // Spanish for the pages other patterns wrote before this one: without it
   // they stay in English, and nothing says so.
-  const shipped = entriesInProject(options.root, AUTH_TRANSLATIONS);
+  const shipped = entriesInProject(options.root, [
+    ...AUTH_TRANSLATIONS,
+    // The invitation email, in a project with teams and email.
+    ...TEAM_INVITE_TRANSLATIONS,
+  ]);
   if (shipped.length > 0)
-    logger.info("Translating the sign-in pages into Spanish");
+    logger.info("Translating the pages and emails already here into Spanish");
   const creates: File[] = [];
   if (catalog) {
     const content = withTranslations(catalog.content, shipped).source;

@@ -125,6 +125,29 @@ const AUTH_EMAILS = {
   "src/lib/emails/auth/password-reset.svelte": ["resetUrl"],
 };
 
+/** The invitation sent by email: what teams and email write where they meet. */
+const TEAM_INVITE_EMAIL = {
+  "src/lib/mailers/team-invite.ts": ["defineMailer"],
+  "src/lib/emails/team-invite.svelte": ["acceptUrl"],
+  "src/routes/(app)/teams/[id]/invite/+page.server.ts": ["deliverLater"],
+  "src/routes/(app)/teams/[id]/+page.server.ts": ["resendInvite"],
+  "src/routes/invite/[id]/open/+server.ts": ["keepInviteToken"],
+};
+/** The files only that variant has, for a disable to have taken out. */
+const TEAM_INVITE_EMAIL_ONLY = [
+  "src/lib/mailers/team-invite.ts",
+  "src/lib/emails/team-invite.svelte",
+  "src/lib/workflows/clean-team-invites.ts",
+  "src/lib/workflows/clean-team-invites.server.test.ts",
+  "src/routes/(app)/teams/[id]/invite/mail.server.test.ts",
+  "src/routes/invite",
+];
+/** The invite action as enable-teams writes it without email. */
+const INVITE_ACTION = "src/routes/(app)/teams/[id]/invite/+page.server.ts";
+const INVITE_BY_LINK = "Invitation created. Copy the link and share it.";
+/** The email's subject in the Spanish catalog. */
+const TEAM_INVITE_SPANISH = 'msgstr "{0} te invitó a unirte a {1}"';
+
 /** Everything email puts in a project, for a disable to have taken out. */
 const EMAIL_PATHS = [
   MAIL,
@@ -502,6 +525,24 @@ export const enableCases: CaseSpec[] = [
     step("enable-email", { check: false }),
     step("enable-auth-remote", { check: true, expectContains: AUTH_EMAILS }),
   ]),
+  // With teams, an invitation is sent by email: the mailer, the link's secret
+  // on the invite, resend, and the status of each send. Whichever pattern
+  // runs second writes it; the server tests of both run either way.
+  makeCase("enable-email-after-teams", "auth", [
+    step("enable-teams", { check: false }),
+    step("enable-email", { check: true, expectContains: TEAM_INVITE_EMAIL }),
+  ]),
+  makeCase("enable-teams-after-email", "auth", [
+    step("enable-email", { check: false }),
+    step("enable-teams", { check: true, expectContains: TEAM_INVITE_EMAIL }),
+  ]),
+  // The remote-functions auth variant has no login form to post to: the team
+  // tests sign in against PocketBase, and the invitation is sent there too.
+  makeCase("enable-email-teams-auth-remote", "minimal", [
+    step("enable-auth-remote", { check: false }),
+    step("enable-teams", { check: false }),
+    step("enable-email", { check: true, expectContains: TEAM_INVITE_EMAIL }),
+  ]),
   singleCase("enable-whatsapp"),
   // The login and signup pages it swaps come in three shapes.
   makeCase("enable-whatsapp-split", "minimal", [
@@ -668,6 +709,29 @@ export const disableCases: CaseSpec[] = [
       check: true,
       expectFeatures: { auth: false, email: true },
       expectAbsent: ["src/lib/emails/auth", "src/lib/server/mail/auth.ts"],
+      expectContains: { [MAIL]: ["createMail("] },
+    }),
+  ]),
+  // The invitation goes back to a link to copy: the team pages are what
+  // enable-teams writes without email, and the invite loses its email fields.
+  makeCase("disable-email-teams", "auth", [
+    step("enable-teams", { check: false }),
+    step("enable-email", { check: true }),
+    step("disable-email", {
+      check: true,
+      expectFeatures: { email: false, teams: true },
+      expectAbsent: [...EMAIL_PATHS, ...TEAM_INVITE_EMAIL_ONLY],
+      expectContains: { [INVITE_ACTION]: [INVITE_BY_LINK] },
+    }),
+  ]),
+  // The invitation's mailer goes with teams, and the rest of email stays.
+  makeCase("disable-teams-email", "auth", [
+    step("enable-email", { check: false }),
+    step("enable-teams", { check: false }),
+    step("disable-teams", {
+      check: true,
+      expectFeatures: { teams: false, email: true },
+      expectAbsent: TEAM_INVITE_EMAIL_ONLY,
       expectContains: { [MAIL]: ["createMail("] },
     }),
   ]),
@@ -885,6 +949,38 @@ export const stackCases: CaseSpec[] = [
         [MAIL]: [MAIL_LOCALE],
         ...AUTH_EMAILS,
       },
+    }),
+  ]),
+  // The invitation email comes with its Spanish, whichever of teams, email
+  // and i18n runs last. The catalog is read after an extraction, so the
+  // translations are filed under the messages wuchale finds.
+  makeCase("teams-email-i18n", "auth", [
+    step("enable-teams"),
+    step("enable-email"),
+    step("enable-i18n", {
+      check: true,
+      expectContains: {
+        [CATALOG]: [TEAM_INVITE_SPANISH],
+        "wuchale.config.js": [MAILER_GLOB],
+      },
+    }),
+  ]),
+  makeCase("i18n-email-teams", "auth", [
+    step("enable-i18n"),
+    step("enable-email"),
+    step("enable-teams", {
+      check: true,
+      after: "i18nExtract",
+      expectContains: { [CATALOG]: [TEAM_INVITE_SPANISH] },
+    }),
+  ]),
+  makeCase("i18n-teams-email", "auth", [
+    step("enable-i18n"),
+    step("enable-teams"),
+    step("enable-email", {
+      check: true,
+      after: "i18nExtract",
+      expectContains: { [CATALOG]: [TEAM_INVITE_SPANISH] },
     }),
   ]),
   // Sign-in pages follow the visitor's language preference and come with

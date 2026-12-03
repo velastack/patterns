@@ -1,27 +1,13 @@
 import type { Options, Result } from "../../../core/types";
-import { appRelativePath, languageFromPath } from "../../../core/util";
 import { VELASTACK_POCKETBASE } from "../../../core/constants";
+import { teamCreates, teamCreatesWithEmail } from "./email";
 
-const createsRaw = import.meta.glob<string>("./creates/**", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-
-const CREATES_PREFIX = "./creates/";
-
-export async function generate(_options: Options) {
-  const creates = Object.entries(createsRaw)
-    .map(([key, content]) => {
-      const path = appRelativePath(key, CREATES_PREFIX);
-      return {
-        path,
-        language: languageFromPath(path),
-        content,
-        status: "success" as const,
-      };
-    })
-    .sort((a, b) => a.path.localeCompare(b.path));
+export async function generate(options: Options) {
+  // In a project that already has email, the invitation is sent by it.
+  // enable-email writes the same files when it is the one to run second.
+  const creates = options.features.email
+    ? teamCreatesWithEmail()
+    : teamCreates();
 
   return {
     creates,
