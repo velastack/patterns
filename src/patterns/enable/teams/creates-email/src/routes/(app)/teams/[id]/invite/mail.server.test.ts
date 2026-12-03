@@ -229,6 +229,27 @@ describe("an invitation by email", () => {
   });
 });
 
+describe("the invite form", () => {
+  it("is told whether an email goes out, and for how long its link works", async (context) => {
+    const response = await context.agent.get(
+      `/teams/${team.id}/invite/__data.json`,
+    );
+    expect(response.status).toBe(200);
+    const { nodes } = response.body as {
+      nodes: ({ type: string; data: unknown[] } | null)[];
+    };
+    const data = nodes
+      .filter((node) => node?.type === "data")
+      .map(
+        (node) =>
+          devalue.unflatten(node!.data) as { sends?: boolean; days?: number },
+      )
+      .find((loaded) => loaded.sends !== undefined);
+    // Under test nothing is sent, so the form says there is a link to share.
+    expect(data).toMatchObject({ sends: false, days: 7 });
+  });
+});
+
 describe("the team page", () => {
   it("says how the email went", async (context) => {
     const to = address("invitee");

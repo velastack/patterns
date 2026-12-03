@@ -71,7 +71,8 @@ const REPLACED: Record<string, number> = {
   "src/routes/(app)/teams/[id]/+layout.server.ts": 7,
   "src/routes/(app)/teams/[id]/+layout@(app).svelte": 11,
   "src/routes/(app)/teams/[id]/+page.server.ts": 0,
-  "src/routes/(app)/teams/[id]/invite/+page.server.ts": 4,
+  "src/routes/(app)/teams/[id]/invite/+page.server.ts": 6,
+  "src/routes/(app)/teams/[id]/invite/+page.svelte": 3,
 };
 
 const lines = (content: string) =>

@@ -7,11 +7,16 @@ import { requireUser } from "@velastack/pocketbase/auth";
 import { dev } from "$app/env";
 import { mail } from "#lib/server/mail.js";
 import { teamInvite } from "#lib/mailers/team-invite.js";
-import { INVITES_PER_HOUR, inviteExpiry } from "#lib/server/team-invites.js";
+import {
+  INVITE_DAYS,
+  INVITES_PER_HOUR,
+  inviteExpiry,
+} from "#lib/server/team-invites.js";
 
 export const load = async () => {
   const form = await superValidate(zod4(teamInviteSchema));
-  return { form };
+  // What the form says happens next: an email, or a link to share.
+  return { form, sends: mail.sends, days: INVITE_DAYS };
 };
 
 export const actions = {
