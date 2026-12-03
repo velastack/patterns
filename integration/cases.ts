@@ -807,6 +807,12 @@ export const stackCases: CaseSpec[] = [
     step("enable-teams"),
     step("enable-whatsapp", { check: true }),
   ]),
+  // The invite by email in a project where an account may have no address.
+  makeCase("whatsapp-teams-email", "auth", [
+    step("enable-teams"),
+    step("enable-email"),
+    step("enable-whatsapp", { check: true }),
+  ]),
   makeCase("whatsapp-payments", "auth", [
     step("enable-teams"),
     step("enable-payments"),

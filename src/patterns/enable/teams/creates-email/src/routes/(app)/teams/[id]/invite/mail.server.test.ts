@@ -208,8 +208,9 @@ describe("an invitation by email", () => {
     const email = await waitForEmail({ to });
     const link = new URL(email.links[0]);
 
-    const other = await newUser(context, address("other"), true);
-    const agent = await signedIn(other.email);
+    const another = address("other");
+    const other = await newUser(context, another, true);
+    const agent = await signedIn(another);
     await agent.get(link.pathname + link.search);
     const response = await agent
       .post(link.pathname.replace(/\/open$/, ""))
@@ -329,11 +330,12 @@ describe("sending an invitation again", () => {
     await later(context, id);
 
     // A member of the team.
-    const member = await newUser(context, address("member"), true);
+    const memberAddress = address("member");
+    const member = await newUser(context, memberAddress, true);
     await context.admin
       .collection("team_memberships")
       .create({ team: team.id, user: member.id, role: "member" });
-    expect((await resend(await signedIn(member.email), id)).status).toBe(403);
+    expect((await resend(await signedIn(memberAddress), id)).status).toBe(403);
 
     // The invitee, verified, who can read the invite as well.
     const invitee = await newUser(context, to, true);

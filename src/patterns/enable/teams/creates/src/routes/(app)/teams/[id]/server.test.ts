@@ -151,7 +151,7 @@ describe("POST /teams/[id]?/removeMember", () => {
       role: "member",
     });
 
-    await signIn(context.agent, adminUser.email, password);
+    await signIn(context.agent, email, password);
 
     await context.agent
       .post(`/teams/${team.id}?/removeMember` satisfies Match<RouteId>)
@@ -178,7 +178,7 @@ describe("POST /teams/[id]?/removeMember", () => {
       passwordConfirm: password,
     });
 
-    await signIn(context.agent, adminUser.email, password);
+    await signIn(context.agent, email, password);
 
     await context.agent
       .post(`/teams/${team.id}?/removeMember` satisfies Match<RouteId>)
@@ -246,7 +246,7 @@ describe("POST /teams/[id]?/cancelInvite", () => {
       role: "member",
     });
 
-    await signIn(context.agent, adminUser.email, password);
+    await signIn(context.agent, email, password);
 
     await context.agent
       .post(`/teams/${team.id}?/cancelInvite` satisfies Match<RouteId>)
@@ -285,7 +285,7 @@ describe("POST /teams/[id]?/cancelInvite", () => {
       role: "member",
     });
 
-    await signIn(context.agent, memberUser.email, password);
+    await signIn(context.agent, email, password);
 
     const response = await context.agent
       .post(`/teams/${team.id}?/cancelInvite` satisfies Match<RouteId>)
@@ -345,7 +345,7 @@ describe("POST /teams/[id]?/deleteTeam", () => {
       role: "admin",
     });
 
-    await signIn(context.agent, adminUser.email, password);
+    await signIn(context.agent, email, password);
 
     const response = await context.agent
       .post(`/teams/${team.id}?/deleteTeam` satisfies Match<RouteId>)
@@ -379,7 +379,7 @@ describe("POST /teams/[id]?/deleteTeam", () => {
       role: "member",
     });
 
-    await signIn(context.agent, memberUser.email, password);
+    await signIn(context.agent, email, password);
 
     const response = await context.agent
       .post(`/teams/${team.id}?/deleteTeam` satisfies Match<RouteId>)
