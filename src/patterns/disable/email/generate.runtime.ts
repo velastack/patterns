@@ -94,6 +94,17 @@ export async function generate(options: Options) {
     creates.push(...(await restorePocketbaseEmails(options)));
   }
 
+  // The fields a sent invitation kept on `team_invites`. The invitations
+  // stay, and work as links for a verified account.
+  if (options.features.teams && options.input.destructive === true) {
+    const { withPocketbase } = await import("../../../runtime/pocketbase");
+    const { removeInviteEmailFields } =
+      await import("../../enable/teams/runtime/upgrade");
+    await withPocketbase(options.root, async (pb) => {
+      creates.push(...(await removeInviteEmailFields(pb, options, logger)));
+    });
+  }
+
   return {
     creates,
     modifies,

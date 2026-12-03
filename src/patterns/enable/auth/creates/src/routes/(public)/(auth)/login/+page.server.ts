@@ -5,7 +5,7 @@ import { redirect } from "@sveltejs/kit";
 import { dev } from "$app/env";
 import { getTokenPayload } from "pocketbase-sveltekit";
 
-export const load = async ({ locals }) => {
+export const load = async ({ locals, url }) => {
   if (locals.pb.authStore.isValid) {
     redirect(303, "/dashboard");
   }
@@ -20,7 +20,14 @@ export const load = async ({ locals }) => {
 
   return {
     form: await superValidate(
-      zod4(loginSchema.default({ type, email: "", password: "" })),
+      // A link that knows the address, such as an invitation's, fills it in.
+      zod4(
+        loginSchema.default({
+          type,
+          email: url.searchParams.get("email") ?? "",
+          password: "",
+        }),
+      ),
     ),
     authMethods,
   };

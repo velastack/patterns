@@ -1,7 +1,20 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, inject } from "vitest";
+import type { Agent } from "supertest";
+import PocketBase from "pocketbase-sveltekit";
 import type { Match } from "@velastack/kit";
 import * as devalue from "devalue";
 import type { RouteId } from "./$types";
+
+/**
+ * Signs the agent in as someone else, against PocketBase and with the session
+ * in the `pb_auth` cookie, the way test/setup.ts signs it in. The app's own
+ * login page is not involved.
+ */
+async function signIn(agent: Agent, email: string, password: string) {
+  const client = new PocketBase(inject("vela").pocketbaseUrl);
+  await client.collection("users").authWithPassword(email, password);
+  agent.set("Cookie", client.authStore.exportToCookie().split(";")[0]);
+}
 
 let team: { id: string; name: string };
 let member: { id: string; user: string; role: string };
@@ -81,11 +94,7 @@ describe("POST /teams/[id]/member/[member_id]", () => {
       role: "admin",
     });
 
-    await context.agent.post("/login").type("form").send({
-      type: "password",
-      email,
-      password,
-    });
+    await signIn(context.agent, email, password);
 
     await context.agent
       .post(`/teams/${team.id}/member/${member.id}` satisfies Match<RouteId>)
@@ -119,11 +128,7 @@ describe("POST /teams/[id]/member/[member_id]", () => {
       role: "member",
     });
 
-    await context.agent.post("/login").type("form").send({
-      type: "password",
-      email,
-      password,
-    });
+    await signIn(context.agent, email, password);
 
     await context.agent
       .post(`/teams/${team.id}/member/${member.id}` satisfies Match<RouteId>)

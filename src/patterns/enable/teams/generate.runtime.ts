@@ -21,9 +21,14 @@ import {
   TEAM_INVITES_INDEX,
   TEAM_MEMBERSHIPS_INDEX,
   TEAM_RULE_PATCHES,
+  teamInviteEmailFields,
   teamInviteFields,
 } from "./runtime/pocketbase";
-import { upgradeTeamCollections } from "./runtime/upgrade";
+import {
+  addInviteEmailFields,
+  upgradeTeamCollections,
+} from "./runtime/upgrade";
+import { translateTeamInvite } from "./i18n";
 
 async function pushMigrationCreates(
   creates: File[],
@@ -251,6 +256,8 @@ export async function generate(options: Options) {
           required: true,
         },
         ...teamInviteFields(userCollection.id),
+        // In a project with email, where the invitation is sent.
+        ...(options.features.email ? teamInviteEmailFields() : []),
         {
           name: "created",
           onCreate: true,
@@ -332,6 +339,12 @@ export async function generate(options: Options) {
       })),
     );
 
+    // Teams run again in a project that has got email since: enable-email
+    // adds these when it is the one to run second.
+    if (options.features.email) {
+      creates.push(...(await addInviteEmailFields(pb, options, logger)));
+    }
+
     // Only the collections whose rules differ. Saving `team_users` again is
     // refused once someone belongs to two teams (the view's id is the user's,
     // so PocketBase finds it twice), and its rules have not changed since the
@@ -408,6 +421,13 @@ export async function generate(options: Options) {
     "nav-user.svelte",
   );
   pushResult(modifyOutcomeToFile(navUserPath, modifyNavUser(navUserPath)));
+
+  // The invitation email's Spanish, in a project with email and i18n.
+  if (options.features.email) {
+    const translated = translateTeamInvite(options);
+    if (translated.create) creates.push(translated.create);
+    pushResult(translated.modify);
+  }
 
   // The invite and join pages and the sidebar header show `site.name`.
   const siteFile = await ensureSiteFile(options);

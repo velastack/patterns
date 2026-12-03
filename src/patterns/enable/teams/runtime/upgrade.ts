@@ -15,8 +15,10 @@ import {
 } from "../../../../runtime/collections";
 import { migrationDelay } from "../../../../runtime/pocketbase";
 import {
+  TEAM_INVITE_EMAIL_FIELD_NAMES,
   TEAM_INVITES_INDEX,
   TEAM_MEMBERSHIPS_INDEX,
+  teamInviteEmailFields,
   teamInviteFields,
 } from "./pocketbase";
 
@@ -236,4 +238,76 @@ export async function upgradeTeamCollections(
     ...(await applyCollectionFieldsPatches(pb, patches, options, logger)),
   );
   return files;
+}
+
+async function inviteFieldNames(pb: PocketBase): Promise<Set<string> | null> {
+  const collection = await pb.collections
+    .getOne("team_invites")
+    .catch(() => null);
+  if (!collection) return null;
+  return new Set(
+    (collection.fields as { name: string }[]).map((field) => field.name),
+  );
+}
+
+/**
+ * The invite's fields for a project with enable-email, on a `team_invites`
+ * that lacks them: for enable-email in a project with teams, and for
+ * enable-teams run again in one that has since got email. Returns the
+ * migration PocketBase wrote, or nothing when the fields are there.
+ */
+export async function addInviteEmailFields(
+  pb: PocketBase,
+  options: Options,
+  logger: Logger,
+): Promise<File[]> {
+  const have = await inviteFieldNames(pb);
+  if (!have) return [];
+  const missing = (teamInviteEmailFields() as CollectionFieldSpec[]).filter(
+    (field) => !have.has(field.name),
+  );
+  if (missing.length === 0) return [];
+
+  logger.info("Adding the email fields to team_invites");
+  return applyCollectionFieldsPatches(
+    pb,
+    [
+      {
+        collectionName: "team_invites",
+        changes: missing.map((field) => ({ op: "add" as const, field })),
+      },
+    ],
+    options,
+    logger,
+  );
+}
+
+/** The reverse, for disable-email in a project with teams. */
+export async function removeInviteEmailFields(
+  pb: PocketBase,
+  options: Options,
+  logger: Logger,
+): Promise<File[]> {
+  const have = await inviteFieldNames(pb);
+  if (!have) return [];
+  const present = TEAM_INVITE_EMAIL_FIELD_NAMES.filter((name) =>
+    have.has(name),
+  );
+  if (present.length === 0) return [];
+
+  logger.info("Removing the email fields from team_invites");
+  return applyCollectionFieldsPatches(
+    pb,
+    [
+      {
+        collectionName: "team_invites",
+        changes: present.map((fieldName) => ({
+          op: "remove" as const,
+          fieldName,
+        })),
+      },
+    ],
+    options,
+    logger,
+  );
 }

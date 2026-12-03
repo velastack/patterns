@@ -4,7 +4,7 @@ import { mergeResults } from "../../../core/util";
 import { generate as generateBase } from "./generate";
 
 const SLUG = "disable-email" as const;
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const SOURCE = "src/patterns/disable/email";
 const DOCS = "/disable/email";
 
@@ -38,7 +38,7 @@ export default {
   plan: "open",
   title: "Disable email",
   summary:
-    "Removes outgoing email: deletes the wiring, every mailer and template, the delivery workflow, the previews and the test helper, uninstalls nodemailer and html-to-text, and takes the mail variables out of src/env.ts. With auth, PocketBase goes back to sending its own emails. The workflow runtime stays.",
+    "Removes outgoing email: deletes the wiring, every mailer and template, the delivery workflow, the previews and the test helper, uninstalls nodemailer and html-to-text, and takes the mail variables out of src/env.ts. With auth, PocketBase goes back to sending its own emails. With teams, an invitation goes back to a link to copy. The workflow runtime stays.",
   requires: {
     auth: false,
     api: false,

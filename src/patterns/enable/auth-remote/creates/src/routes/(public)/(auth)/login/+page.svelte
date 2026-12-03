@@ -8,12 +8,20 @@
   import PocketBase from "pocketbase-sveltekit";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { onMount } from "svelte";
   import { loginForm } from "./form.remote";
 
   let { data } = $props();
   let authMethods = $derived(data.authMethods);
 
   const redirect = page.url.searchParams.get("redirect");
+
+  // A link that knows the address, such as an invitation's, fills it in.
+  onMount(() => {
+    const email = page.url.searchParams.get("email");
+    if (email) loginForm.fields.email.set(email);
+  });
+
   const hasOAuth2 = $derived(
     authMethods.oauth2.enabled && authMethods.oauth2.providers.length > 0,
   );

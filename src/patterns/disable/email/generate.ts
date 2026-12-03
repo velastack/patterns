@@ -1,6 +1,10 @@
 import type { Options, Result } from "../../../core/types";
 import { appRelativePath } from "../../../core/util";
 import { toDeleteEntry } from "../../destroy/shared";
+import {
+  teamCreatesReplacedByEmail,
+  teamEmailOnlyPaths,
+} from "../../enable/teams/email";
 
 const createsRaw = import.meta.glob<string>("../../enable/email/creates/**", {
   query: "?raw",
@@ -33,7 +37,7 @@ export const EMAIL_UNINSTALLS = [
   "@types/html-to-text",
 ];
 
-export async function generate(_options: Options) {
+export async function generate(options: Options) {
   const inDirectory = (path: string) =>
     EMAIL_DIRECTORIES.some((directory) => path.startsWith(`${directory}/`));
 
@@ -46,12 +50,20 @@ export async function generate(_options: Options) {
     ),
   ].filter((path) => !inDirectory(path));
 
+  // In a project with teams, the invitation goes back to a link to copy: the
+  // files only the email variant has go, and the ones it replaced come back
+  // as enable-teams writes them without email.
+  const teams = options.features.teams;
+  if (teams) {
+    files.push(...teamEmailOnlyPaths().filter((path) => !inDirectory(path)));
+  }
+
   const deletes = [...new Set([...files, ...EMAIL_DIRECTORIES])]
     .sort((a, b) => a.localeCompare(b))
     .map(toDeleteEntry);
 
   return {
-    creates: [],
+    creates: teams ? teamCreatesReplacedByEmail() : [],
     modifies: [],
     deletes,
     components: [],

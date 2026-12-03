@@ -1,11 +1,12 @@
 import type { Options, Pattern } from "../../../core/types";
 import { formatResult } from "../../../core/format-result";
 import { mergeResults } from "../../../core/util";
+import { TEAM_INVITES_NOTE } from "../email/notes";
 import { generate as generateBase } from "./generate";
 import { generate as generatePreview } from "./generate.preview";
 
 const SLUG = "enable-teams" as const;
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 const SOURCE = "src/patterns/enable/teams";
 const DOCS = "/enable/teams";
 
@@ -26,10 +27,14 @@ export async function generate(options: Options) {
   const { generate: generateRuntime } = await import("./generate.runtime");
   const runtimeRes = await generateRuntime(options);
   const { writeResult } = await import("../../../runtime/write-result");
-  return writeResult(
+  const written = await writeResult(
     await formatResult(mergeResults([baseRes, runtimeRes]), options),
     options,
   );
+  // In a project with email, the invitation is sent by it.
+  return options.features.email
+    ? { ...written, notes: [...(written.notes ?? []), TEAM_INVITES_NOTE] }
+    : written;
 }
 
 export default {
@@ -40,7 +45,7 @@ export default {
   plan: "pro",
   title: "Enable teams",
   summary:
-    "Adds multi-tenant teams with memberships, invites, and a sidebar team switcher.",
+    "Adds multi-tenant teams with memberships, invites, and a sidebar team switcher. With email, an invitation is sent to its address, with a link that lets a new account join.",
   requires: {
     auth: true,
     api: false,

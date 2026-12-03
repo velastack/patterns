@@ -7,7 +7,7 @@ import { dev } from "$app/env";
 import { getTokenPayload } from "pocketbase-sveltekit";
 import { signupSchema } from "#lib/schemas/signup.js";
 
-export const load = async ({ locals }) => {
+export const load = async ({ locals, url }) => {
   const authMethods = await locals.admin.collection("users").listAuthMethods();
 
   if (locals.pb.authStore.isValid) {
@@ -24,7 +24,8 @@ export const load = async ({ locals }) => {
       zod4(
         signupSchema.default({
           type,
-          email: "",
+          // A link that knows the address, such as an invitation's, fills it in.
+          email: url.searchParams.get("email") ?? "",
           password: "",
           passwordConfirm: "",
         }),

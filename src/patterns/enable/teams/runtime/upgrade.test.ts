@@ -8,7 +8,9 @@ import { NOOP_LOGGER } from "../../../../core/logger";
 import { TEAM_INVITES_INDEX, TEAM_MEMBERSHIPS_INDEX } from "./pocketbase";
 import {
   CLEANUP_MIGRATION_SOURCE,
+  addInviteEmailFields,
   removeDuplicates,
+  removeInviteEmailFields,
   upgradeTeamCollections,
 } from "./upgrade";
 
@@ -239,5 +241,93 @@ describe("the clean-up migration", () => {
     expect(CLEANUP_MIGRATION_SOURCE).toContain("DELETE FROM team_invites");
     expect(CLEANUP_MIGRATION_SOURCE).toContain("SET email = lower(email)");
     expect(CLEANUP_MIGRATION_SOURCE).not.toContain("INDEX");
+  });
+});
+
+describe("the invite's email fields", () => {
+  let root = "";
+  const project = () => {
+    root = mkdtempSync(path.join(os.tmpdir(), "teams-email-"));
+    mkdirSync(path.join(root, "migrations"));
+    return { env: "runtime", root } as unknown as Options;
+  };
+  afterEach(() => {
+    if (root) rmSync(root, { recursive: true, force: true });
+    root = "";
+  });
+  const names = (body: Record<string, unknown>) =>
+    (body.fields as { name: string }[]).map((field) => field.name);
+  const stage0 = ["id", "team", "email", "invited_by", "expires"];
+  const emailFields = ["secret", "sends", "last_sent", "run"];
+
+  it("are added to a collection that lacks them", async () => {
+    const { pb, updates } = fakePocketbase(
+      {},
+      {
+        team_invites: {
+          fields: stage0.map((name) => ({ name })),
+          indexes: [TEAM_INVITES_INDEX],
+        },
+      },
+    );
+
+    await addInviteEmailFields(pb, project(), NOOP_LOGGER);
+
+    expect(updates).toHaveLength(1);
+    expect(names(updates[0].body)).toEqual([...stage0, ...emailFields]);
+    // The index stays as it is: only fields are sent.
+    expect(updates[0].body.indexes).toBeUndefined();
+    const secret = (
+      updates[0].body.fields as { name: string; hidden?: boolean }[]
+    ).find((field) => field.name === "secret")!;
+    expect(secret.hidden).toBe(true);
+  });
+
+  it("are added once", async () => {
+    const { pb, updates } = fakePocketbase(
+      {},
+      {
+        team_invites: {
+          fields: [...stage0, ...emailFields].map((name) => ({ name })),
+          indexes: [],
+        },
+      },
+    );
+
+    expect(await addInviteEmailFields(pb, project(), NOOP_LOGGER)).toEqual([]);
+    expect(updates).toEqual([]);
+  });
+
+  it("are taken out again, and nothing else is", async () => {
+    const { pb, updates } = fakePocketbase(
+      {},
+      {
+        team_invites: {
+          fields: [...stage0, "secret", "sends", "run"].map((name) => ({
+            name,
+          })),
+          indexes: [],
+        },
+      },
+    );
+
+    await removeInviteEmailFields(pb, project(), NOOP_LOGGER);
+
+    expect(updates).toHaveLength(1);
+    expect(names(updates[0].body)).toEqual(stage0);
+  });
+
+  it("leave a project without teams alone", async () => {
+    const pb = {
+      collections: {
+        getOne: async () => {
+          throw Object.assign(new Error("not found"), { status: 404 });
+        },
+      },
+    } as unknown as PocketBase;
+    expect(await addInviteEmailFields(pb, project(), NOOP_LOGGER)).toEqual([]);
+    expect(await removeInviteEmailFields(pb, project(), NOOP_LOGGER)).toEqual(
+      [],
+    );
   });
 });

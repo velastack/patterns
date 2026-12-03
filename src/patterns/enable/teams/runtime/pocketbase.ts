@@ -42,6 +42,54 @@ export function teamInviteFields(usersCollectionId: string) {
   ];
 }
 
+/**
+ * What an invite records in a project with enable-email, where the invitation
+ * is sent: the secret the link in the email carries, how often and when it
+ * was sent, and the workflow run that sent it last.
+ *
+ * `secret` is hidden: PocketBase fills it in when the invite is created and
+ * returns it to no one but a superuser. An invite from before the field has
+ * none, and gets one when it is sent again.
+ */
+export function teamInviteEmailFields() {
+  return [
+    {
+      name: "secret",
+      type: "text",
+      hidden: true,
+      autogeneratePattern: "[a-zA-Z0-9]{40}",
+      min: 40,
+      max: 40,
+      required: false,
+    },
+    {
+      name: "sends",
+      type: "number",
+      onlyInt: true,
+      min: 0,
+      required: false,
+    },
+    {
+      name: "last_sent",
+      type: "date",
+      required: false,
+    },
+    {
+      name: "run",
+      type: "text",
+      required: false,
+    },
+  ];
+}
+
+/** The names of `teamInviteEmailFields`, for disable-email to take out. */
+export const TEAM_INVITE_EMAIL_FIELD_NAMES = [
+  "secret",
+  "sends",
+  "last_sent",
+  "run",
+];
+
 /** Applied after all team collections are created (create-time rules are omitted). */
 export const TEAM_RULE_PATCHES: CollectionRulesPatch[] = [
   {
