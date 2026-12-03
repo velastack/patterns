@@ -1,6 +1,19 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, inject } from "vitest";
+import type { Agent } from "supertest";
+import PocketBase from "pocketbase-sveltekit";
 import type { Match } from "@velastack/kit";
 import type { RouteId } from "./$types";
+
+/**
+ * Signs the agent in as someone else, against PocketBase and with the session
+ * in the `pb_auth` cookie, the way test/setup.ts signs it in. The app's own
+ * login page is not involved.
+ */
+async function signIn(agent: Agent, email: string, password: string) {
+  const client = new PocketBase(inject("vela").pocketbaseUrl);
+  await client.collection("users").authWithPassword(email, password);
+  agent.set("Cookie", client.authStore.exportToCookie().split(";")[0]);
+}
 
 let team: { id: string; name: string };
 
@@ -63,11 +76,7 @@ describe("POST /teams/[id]?/updateTeam", () => {
       role: "admin",
     });
 
-    await context.agent.post("/login").type("form").send({
-      type: "password",
-      email,
-      password,
-    });
+    await signIn(context.agent, email, password);
 
     await context.agent
       .post(`/teams/${team.id}?/updateTeam` satisfies Match<RouteId>)
@@ -142,11 +151,7 @@ describe("POST /teams/[id]?/removeMember", () => {
       role: "member",
     });
 
-    await context.agent.post("/login").type("form").send({
-      type: "password",
-      email: adminUser.email,
-      password,
-    });
+    await signIn(context.agent, adminUser.email, password);
 
     await context.agent
       .post(`/teams/${team.id}?/removeMember` satisfies Match<RouteId>)
@@ -173,11 +178,7 @@ describe("POST /teams/[id]?/removeMember", () => {
       passwordConfirm: password,
     });
 
-    await context.agent.post("/login").type("form").send({
-      type: "password",
-      email: adminUser.email,
-      password,
-    });
+    await signIn(context.agent, adminUser.email, password);
 
     await context.agent
       .post(`/teams/${team.id}?/removeMember` satisfies Match<RouteId>)
@@ -245,11 +246,7 @@ describe("POST /teams/[id]?/cancelInvite", () => {
       role: "member",
     });
 
-    await context.agent.post("/login").type("form").send({
-      type: "password",
-      email: adminUser.email,
-      password,
-    });
+    await signIn(context.agent, adminUser.email, password);
 
     await context.agent
       .post(`/teams/${team.id}?/cancelInvite` satisfies Match<RouteId>)
@@ -288,11 +285,7 @@ describe("POST /teams/[id]?/cancelInvite", () => {
       role: "member",
     });
 
-    await context.agent.post("/login").type("form").send({
-      type: "password",
-      email: memberUser.email,
-      password,
-    });
+    await signIn(context.agent, memberUser.email, password);
 
     const response = await context.agent
       .post(`/teams/${team.id}?/cancelInvite` satisfies Match<RouteId>)
@@ -352,11 +345,7 @@ describe("POST /teams/[id]?/deleteTeam", () => {
       role: "admin",
     });
 
-    await context.agent.post("/login").type("form").send({
-      type: "password",
-      email: adminUser.email,
-      password,
-    });
+    await signIn(context.agent, adminUser.email, password);
 
     const response = await context.agent
       .post(`/teams/${team.id}?/deleteTeam` satisfies Match<RouteId>)
@@ -390,11 +379,7 @@ describe("POST /teams/[id]?/deleteTeam", () => {
       role: "member",
     });
 
-    await context.agent.post("/login").type("form").send({
-      type: "password",
-      email: memberUser.email,
-      password,
-    });
+    await signIn(context.agent, memberUser.email, password);
 
     const response = await context.agent
       .post(`/teams/${team.id}?/deleteTeam` satisfies Match<RouteId>)
