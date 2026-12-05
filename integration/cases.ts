@@ -37,7 +37,12 @@ export interface StepSpec {
    * needs two patterns and so belongs to neither.
    */
   files?: Record<string, string>;
-  /** Harness action mirroring what a user does right after the command. */
+  /**
+   * Harness action mirroring what a user does right after the command.
+   * `i18nExtract` is for a pattern that adds text to a project that already
+   * has i18n. Never for enable-i18n, which extracts for itself: see
+   * `LOCALES_GENERATED`.
+   */
   after?: "bootstrapSuperuser" | "i18nExtract";
 }
 
@@ -105,6 +110,22 @@ const SCAFFOLD_FIELDS = [
 /** The reroute enable-i18n and enable-content-negotiation compose, whichever runs first. */
 const HOOKS = "src/hooks.ts";
 const COMPOSED_REROUTE = "rerouteDeLocalize(negotiateReroute(url.pathname))";
+
+/**
+ * What enable-i18n's code imports as `#locales/*` and only wuchale writes.
+ * The pattern runs the extraction itself, so these are there, and the project
+ * type-checks, as soon as it returns. The harness used to run
+ * `vela i18n extract` after every enable-i18n step, which is how a pattern
+ * that left the project failing `npm run check` passed every case.
+ */
+const LOCALES_GENERATED = {
+  "src/locales/data.js": ["locales"],
+  "src/locales/main.url.js": ["matchUrl", "getLocale"],
+  "src/locales/main.loader.svelte.js": ["getRuntime"],
+  "src/locales/main.loader.server.svelte.js": ["getRuntime"],
+  "src/locales/js.loader.js": ["getRuntime"],
+  "src/locales/js.loader.server.js": ["getRuntime"],
+};
 
 /** wuchale's Spanish catalog, and the start of the WhatsApp order message as extracted. */
 const CATALOG = "src/locales/es.po";
@@ -209,7 +230,6 @@ const STRIPE_SLUGS = new Set<Slug>([
  */
 export function step(slug: Slug, extra: Omit<StepSpec, "slug"> = {}): StepSpec {
   const spec: StepSpec = { slug, ...extra };
-  if (slug === "enable-i18n") spec.after ??= "i18nExtract";
   if (slug === "enable-backend") spec.after ??= "bootstrapSuperuser";
   if (slug === "enable-payments") {
     spec.input = { provider: "stripe", ...spec.input };
@@ -439,10 +459,14 @@ export const enableCases: CaseSpec[] = [
   makeCase("enable-backend-plain", "bare", [
     step("enable-backend", { check: true }),
   ]),
-  singleCase("enable-i18n"),
+  // Type-checked straight after the pattern, on a fresh baseline: nothing has
+  // run Vite or wuchale for it.
+  singleCase("enable-i18n", { expectContains: LOCALES_GENERATED }),
   // `sv create` has no shadcn-svelte and no navbar: the language select is a
   // native <select> above the root layout's children.
-  makeCase("enable-i18n-plain", "bare", [step("enable-i18n", { check: true })]),
+  makeCase("enable-i18n-plain", "bare", [
+    step("enable-i18n", { check: true, expectContains: LOCALES_GENERATED }),
+  ]),
   singleCase("enable-notifications"),
   singleCase("enable-teams"),
   singleCase("enable-workflows"),
@@ -999,7 +1023,7 @@ export const stackCases: CaseSpec[] = [
   ]),
   makeCase("i18n-then-auth", "minimal", [
     step("enable-i18n"),
-    step("enable-auth", LOCALE_ACCEPTANCE),
+    step("enable-auth", { ...LOCALE_ACCEPTANCE, after: "i18nExtract" }),
   ]),
   // The same with the remote-functions auth, whose pages are at the same
   // paths: remote functions are called at one URL for every language too.
@@ -1009,7 +1033,7 @@ export const stackCases: CaseSpec[] = [
   ]),
   makeCase("i18n-then-auth-remote", "minimal", [
     step("enable-i18n"),
-    step("enable-auth-remote", LOCALE_ACCEPTANCE),
+    step("enable-auth-remote", { ...LOCALE_ACCEPTANCE, after: "i18nExtract" }),
   ]),
   makeCase("remote-functions", "minimal", [
     step("enable-auth-remote"),

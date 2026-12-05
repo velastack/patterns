@@ -234,8 +234,8 @@ export async function executeCommand(
   runtime?: WriteResultRuntime,
   options?: ExecuteCommandOptions,
 ): Promise<void> {
-  const restoreTypes =
-    operation === "execute" ? null : preserveSvelteKitTypes(cwd);
+  const runsBin = operation === "execute" || operation === "execute-local";
+  const restoreTypes = runsBin ? null : preserveSvelteKitTypes(cwd);
   try {
     if (runtime?.executeCommand) {
       await (options

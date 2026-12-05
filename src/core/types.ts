@@ -148,7 +148,14 @@ export type Component = string;
  */
 export type Package = string;
 
-export type PackageManagerOperation = "execute" | "install" | "uninstall";
+/**
+ * `execute` runs a package's bin wherever the package manager finds it,
+ * downloading it when the project does not have it (`npx`, `pnpm dlx`).
+ * `execute-local` runs a bin the project has installed (`npx`, `pnpm exec`):
+ * for a tool whose config imports its own package from the project.
+ */
+export type PackageManagerOperation =
+  "execute" | "execute-local" | "install" | "uninstall";
 
 export interface ExecuteCommandOptions {
   /**
