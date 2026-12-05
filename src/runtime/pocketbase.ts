@@ -3,7 +3,7 @@ import path from "node:path";
 import PocketBase from "pocketbase";
 import { detect } from "package-manager-detector";
 import { resolveCommand } from "package-manager-detector/commands";
-import spawn from "cross-spawn";
+import { spawn } from "cross-spawn";
 import { freePort, waitForPort, waitForHealth } from "./net";
 import type { Options } from "../core/types";
 import {
