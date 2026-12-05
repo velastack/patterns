@@ -538,9 +538,11 @@ export const enableCases: CaseSpec[] = [
   ]),
   // The remote-functions auth variant has no login form to post to: the team
   // tests sign in against PocketBase, and the invitation is sent there too.
+  // Teams is checked on its own first, so its server tests also run on this
+  // variant as enable-teams writes them without email.
   makeCase("enable-email-teams-auth-remote", "minimal", [
     step("enable-auth-remote", { check: false }),
-    step("enable-teams", { check: false }),
+    step("enable-teams", { check: true }),
     step("enable-email", { check: true, expectContains: TEAM_INVITE_EMAIL }),
   ]),
   singleCase("enable-whatsapp"),
