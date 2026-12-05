@@ -73,17 +73,18 @@ describe('the locale cookie', () => {
 const AUTH_TRANSLATION = 'msgstr "Qué gusto verte de nuevo"';
 
 /**
- * The last step of an auth + i18n case: the catalog is extracted the way a
- * user's next `vela dev` would, then the project must hold the Spanish for
- * the sign-in pages, the language select on both sides of the login, link
- * components wuchale localizes, and pass the server test above.
+ * The last step of an auth + i18n case: the project must hold the Spanish
+ * for the sign-in pages, the language select on both sides of the login,
+ * link components wuchale localizes, and pass the server test above. When
+ * that step is enable-i18n the catalog is the one it extracted; when it is
+ * the auth pattern, the case extracts after it (`after: "i18nExtract"`), the
+ * way the user's next `vela dev` would.
  */
 export const LOCALE_ACCEPTANCE: Pick<
   StepSpec,
-  "check" | "after" | "files" | "expectContains"
+  "check" | "files" | "expectContains"
 > = {
   check: true,
-  after: "i18nExtract",
   files: { "src/routes/locale.server.test.ts": SERVER_TEST },
   expectContains: {
     "src/locales/es.po": [AUTH_TRANSLATION],

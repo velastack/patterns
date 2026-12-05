@@ -164,8 +164,10 @@ export function bootstrapSuperuser(project: Project): void {
 }
 
 /**
- * The documented next step after `vela enable i18n`: extract strings and let
- * wuchale generate the `src/locales/*` loaders that the pattern's code imports.
+ * What a user does after a command that added text to a project with i18n:
+ * extract it into the catalogs. Not needed after `vela enable i18n` itself,
+ * which runs wuchale once so the `src/locales/*` modules its code imports
+ * are there when it returns.
  */
 export function i18nExtract(project: Project): void {
   project.run(velaBin(), ["i18n", "extract"]);

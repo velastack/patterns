@@ -38,6 +38,8 @@ import {
 } from "../../../runtime/wuchale-config";
 import { MAIL_PATH, modifyMailLocale } from "../email/modifies/mail-locale";
 
+export { extractCatalogs } from "./extract-catalogs";
+
 /**
  * The `wuchale.config.js` create, with the library modules that carry
  * visitor-facing text and already exist in the project (the WhatsApp order
