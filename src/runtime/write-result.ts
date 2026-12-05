@@ -14,7 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { detect } from "package-manager-detector";
 import { resolveCommand } from "package-manager-detector/commands";
-import spawn from "cross-spawn";
+import { spawn } from "cross-spawn";
 import type {
   Component,
   ExecuteCommandOptions,
