@@ -12,6 +12,7 @@ import { unmodifyHooksServerBackend } from "./modifies/hooks.server";
 import { unmodifyLayoutServerMeta } from "./modifies/layout-server";
 import { unmodifySvelteConfig } from "../../enable/backend/modifies/svelte-config";
 import { unmodifyGitignore } from "../../enable/backend/modifies/gitignore";
+import { unmodifyRobots } from "../../enable/backend/modifies/robots";
 import { unmodifyTestSetup } from "../../enable/backend/modifies/test-setup";
 import { BACKEND_ENV_VARS } from "../../enable/backend/env-vars";
 import { WORKFLOWS_ENV_VARS } from "../../enable/workflows/env-vars";
@@ -78,6 +79,17 @@ export async function generate(options: Options) {
     unmodifyGitignore(gitignorePath),
   );
   if (gitignoreFile) modifies.push(gitignoreFile);
+
+  // No backend, no /admin/ to keep crawlers out of.
+  const robotsPath = path.join(options.root, "static", "robots.txt");
+  const robotsFile = modifyOutcomeToFile(
+    robotsPath,
+    unmodifyRobots(robotsPath),
+  );
+  if (robotsFile) {
+    logger.info("Reverting static/robots.txt");
+    modifies.push(robotsFile);
+  }
 
   logger.info("Reverting src/routes/+layout.server.ts");
   const layoutServerPath = path.join(

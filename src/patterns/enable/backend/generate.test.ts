@@ -84,4 +84,23 @@ describe("enable backend", () => {
     for (const name of NAMES) expect(decl?.content).toContain(`${name}: {`);
     expect(decl?.content).not.toContain("WORKFLOWS_");
   });
+
+  it("adds the /admin/ rule to the static template's robots.txt", async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "enable-backend-"));
+    fs.mkdirSync(path.join(root, "static"));
+    const robots = path.join(root, "static", "robots.txt");
+    fs.writeFileSync(robots, "User-agent: *\nDisallow:\n");
+    const result = await generateRuntime(makeOptions(root));
+    const file = result.modifies.find((f) => f.path === robots);
+    expect(file?.status).toBe("success");
+    expect(file?.content).toBe("User-agent: *\nDisallow: /admin/\n");
+  });
+
+  it("previews the robots.txt rule", async () => {
+    const result = await generatePreview(
+      makeOptions("/tmp/project", "preview"),
+    );
+    const file = result.modifies.find((f) => f.path === "static/robots.txt");
+    expect(file?.content).toContain("Disallow: /admin/");
+  });
 });
