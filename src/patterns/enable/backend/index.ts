@@ -5,7 +5,7 @@ import { generate as generateBase } from "./generate";
 import { generate as generatePreview } from "./generate.preview";
 
 const SLUG = "enable-backend" as const;
-const VERSION = "1.1.1";
+const VERSION = "1.2.0";
 const SOURCE = "src/patterns/enable/backend";
 const DOCS = "/enable/backend";
 
@@ -42,7 +42,7 @@ export default {
   plan: "open",
   title: "Enable Backend",
   summary:
-    "Adds the PocketBase backend: installs @velastack/pocketbase and pocketbase-sveltekit, wires up hooks.server.ts, scaffolds the data/ directory, and switches the SvelteKit adapter to adapter-node.",
+    "Adds the PocketBase backend: installs @velastack/pocketbase and pocketbase-sveltekit, wires up hooks.server.ts, scaffolds the data/ directory, switches the SvelteKit adapter to adapter-node, and keeps crawlers out of the admin UI in robots.txt.",
   requires: {
     auth: false,
     api: false,

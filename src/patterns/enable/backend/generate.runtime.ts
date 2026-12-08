@@ -5,6 +5,7 @@ import { getLogger } from "../../../core/logger";
 import { modifyOutcomeToFile } from "../../../runtime/modify-file";
 import { modifySvelteConfig } from "./modifies/svelte-config";
 import { modifyGitignore } from "./modifies/gitignore";
+import { modifyRobots } from "./modifies/robots";
 import { modifyTsconfigBackend } from "./modifies/tsconfig";
 import { languageFromPath } from "../../../core/util";
 import {
@@ -63,6 +64,15 @@ export async function generate(options: Options) {
     modifyGitignore(gitignorePath),
   );
   if (gitignoreFile) modifies.push(gitignoreFile);
+
+  // PocketBase's admin UI is now served under /admin/: keep crawlers out of
+  // it, as the minimal template's robots.txt does.
+  const robotsPath = path.join(options.root, "static", "robots.txt");
+  const robotsFile = modifyOutcomeToFile(robotsPath, modifyRobots(robotsPath));
+  if (robotsFile) {
+    logger.info("Modifying static/robots.txt");
+    modifies.push(robotsFile);
+  }
 
   // A backend brings server tests with it. The static template and a project
   // vela did not create have no harness at all, so what is missing is created:

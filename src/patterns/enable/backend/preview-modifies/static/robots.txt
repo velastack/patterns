@@ -1,0 +1,3 @@
+# allow crawling everything but the PocketBase admin UI
+User-agent: *
+Disallow: /admin/
