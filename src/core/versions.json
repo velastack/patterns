@@ -33,7 +33,7 @@
     "marked": "^18.4.1",
     "mdsvex": "^1.2.0",
     "mode-watcher": "^1.1.0",
-    "nodemailer": "^10.6.6",
+    "nodemailer": "^11.1.0",
     "openworkflow": "^0.12.0",
     "openworkflow-pocketbase": "^0.3.0",
     "pocketbase-sveltekit": "^0.29.1",
