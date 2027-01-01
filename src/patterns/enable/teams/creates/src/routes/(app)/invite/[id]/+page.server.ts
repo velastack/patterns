@@ -1,7 +1,8 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { redirect } from "sveltekit-flash-message/server";
 import { acceptInvite, findInvite } from "#lib/server/team-invites.js";
 
-export const load = async ({ params, locals }) => {
+export const load = async ({ params, locals }: PageServerLoadEvent) => {
   const { invite, state } = await findInvite(locals, params.id);
 
   return {
@@ -26,4 +27,4 @@ export const actions = {
       cookies,
     );
   },
-};
+} satisfies Actions;

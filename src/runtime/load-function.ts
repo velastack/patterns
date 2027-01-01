@@ -12,7 +12,7 @@ import {
   type ReturnStatement,
   type SourceFile,
 } from "ts-morph";
-import type { ImportSpec } from "./ts-morph-helpers";
+import { ensureLeadingTypeImport, type ImportSpec } from "./ts-morph-helpers";
 
 /**
  * What the two layout modifiers have in common: finding a SvelteKit `load`,
@@ -96,6 +96,40 @@ export function findLoadFunction(sourceFile: SourceFile): LoadFunction | null {
 
   const initializer = variable.getInitializer();
   return initializer ? unwrapFunction(initializer) : null;
+}
+
+const LOAD_EVENT_TYPES: Record<string, string> = {
+  "+page.ts": "PageLoadEvent",
+  "+page.server.ts": "PageServerLoadEvent",
+  "+layout.ts": "LayoutLoadEvent",
+  "+layout.server.ts": "LayoutServerLoadEvent",
+};
+
+/**
+ * Types the event of a `load` that nothing else types, the way
+ * `sv migrate typescript-7` does: `({ locals }: LayoutServerLoadEvent)`, with
+ * the type imported from `./$types`. For after a `load` is given a parameter
+ * it did not have, or is written from scratch.
+ *
+ * TypeScript 7 no longer types a route file's exports from the file's name, so
+ * an untyped event is an implicit `any` there. A `load` that gets its type
+ * some other way (`load: LayoutServerLoad`, `satisfies`, a wrapper such as
+ * `loadFlash(...)`) is left alone, as is a JavaScript file.
+ */
+export function typeLoadEvent(fn: LoadFunction): void {
+  const param = fn.getParameters()[0];
+  if (!param || param.getTypeNode()) return;
+  if (!Node.isFunctionDeclaration(fn)) {
+    const parent = fn.getParent();
+    if (!Node.isVariableDeclaration(parent) || parent.getTypeNode()) return;
+  }
+
+  const sourceFile = fn.getSourceFile();
+  const type = LOAD_EVENT_TYPES[sourceFile.getBaseName()];
+  if (!type) return;
+  param.setType(type);
+
+  ensureLeadingTypeImport(sourceFile, "./$types", type);
 }
 
 function isFunctionNode(node: Node): boolean {

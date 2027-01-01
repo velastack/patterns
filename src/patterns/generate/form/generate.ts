@@ -96,7 +96,10 @@ function pbInstance(
 function relationLoad(fields: Field[], pb: string) {
   const vars = relationLoadReturnVars(fields);
   return {
-    args: vars ? "{ locals }" : "",
+    args: vars ? "{ locals }: PageServerLoadEvent" : "",
+    // What the server file imports from `./$types`: `load` takes no event
+    // when there is nothing to fetch, and so has none to type.
+    types: vars ? "PageServerLoadEvent, Actions" : "Actions",
     lines: relationLoadLines(fields, pb),
     returns: vars ? `, ${vars}` : "",
   };
@@ -240,6 +243,7 @@ function genericServerSnippet(
   const withFiles = hasFiles(fields) && flash;
   const relations = relationLoad(fields, pb);
   const imports = dedent`
+    import type { ${relations.types} } from "./$types";
     import { fail, ${flash ? "" : "message, "}superValidate${withFiles ? ", withFiles" : ""} } from "sveltekit-superforms";
     import { zod4 } from "sveltekit-superforms/adapters";
     import { ${model.schemaName} } from "#lib/schemas/${model.name}.js";
@@ -273,7 +277,7 @@ function genericServerSnippet(
 
         ${success}
       }
-    };
+    } satisfies Actions;
   `;
 }
 
@@ -319,6 +323,7 @@ function createServerSnippet(
       : "form.data";
 
   return dedent`
+    import type { ${relations.types} } from "./$types";
     import { fail } from "@sveltejs/kit";
     import { ${flash ? "" : "message, "}superValidate${withFiles ? ", withFiles" : ""} } from "sveltekit-superforms";
     import { zod4 } from "sveltekit-superforms/adapters";
@@ -352,7 +357,7 @@ function createServerSnippet(
 
         ${success}
       }
-    };
+    } satisfies Actions;
   `;
 }
 

@@ -1,3 +1,4 @@
+import type { LayoutServerLoadEvent } from "./$types";
 import { requireUser } from "@velastack/pocketbase/auth";
 
 // [!code highlight:33]
@@ -35,7 +36,7 @@ async function loadActiveSubscription(locals: App.Locals, userId: string) {
   };
 }
 
-export const load = async ({ locals }) => {
+export const load = async ({ locals }: LayoutServerLoadEvent) => {
   const user = requireUser();
   const breadcrumbs = [{ title: "Home", url: "/dashboard" }];
   // [!code highlight:1]

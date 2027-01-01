@@ -9,6 +9,7 @@ import {
   inspectEventParameter,
   newProject,
   returnedObject,
+  typeLoadEvent,
 } from "../../../../runtime/load-function";
 import { libModule } from "../../../../runtime/lib-specifier";
 import {
@@ -87,6 +88,7 @@ export function modifyLayoutServerCurrency(
     }
   } else {
     fn.addParameter({ name: "{ locals }" });
+    typeLoadEvent(fn);
   }
 
   // After any spread, so nothing in it can shadow these.

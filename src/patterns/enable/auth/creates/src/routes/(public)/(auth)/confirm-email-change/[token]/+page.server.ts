@@ -1,3 +1,4 @@
+import type { Actions } from "./$types";
 import { fail, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { confirmEmailChangeSchema } from "#lib/schemas/confirmEmailChange.js";
@@ -29,4 +30,4 @@ export const actions = {
     );
     return redirect(303, "/login");
   },
-};
+} satisfies Actions;

@@ -11,7 +11,10 @@ import {
   type SourceFile,
 } from "ts-morph";
 import type { ModifyOutcome } from "../core/types";
-import { formatLikeSource } from "./ts-morph-helpers";
+import {
+  formatLikeSource,
+  removeNamedImportIfUnused,
+} from "./ts-morph-helpers";
 
 export interface LoadRevertSpec {
   /** Declarations in the load body to drop, by name. */
@@ -167,7 +170,10 @@ export function removeFromLoad(
       .filter((el) => readsLocals || el.getName() !== "locals")
       .map((el) => el.getText());
     if (kept.length === 0) {
+      // With the parameter goes the `./$types` import that typed it.
+      const type = param.getTypeNode()?.getText();
       param.remove();
+      if (type) removeNamedImportIfUnused(sf, "./$types", type);
     } else if (kept.length !== elements.length) {
       const structure = param.getStructure();
       param.set({

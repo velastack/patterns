@@ -1,3 +1,4 @@
+import type { RequestHandler } from "./$types";
 import stripe from "#lib/stripe.js";
 import type { Stripe } from "stripe";
 import { getStripeCustomerId } from "#lib/server/stripe-customer.js";
@@ -93,7 +94,7 @@ const createPaymentIntent = async (
   };
 };
 
-export const POST = async ({ request, locals }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
   const user = locals.pb.authStore.record;
 
   let body;

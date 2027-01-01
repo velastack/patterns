@@ -486,7 +486,10 @@ describe("universal +layout.ts shapes", () => {
     const outcome = modifyLayoutUniversal(filePath);
     expect(outcome).toEqual({ status: "success", changed: true });
     const modified = fs.readFileSync(filePath, "utf8");
-    expect(modified).toContain("load({ data })");
+    expect(modified).toContain("load({ data }: LayoutLoadEvent)");
+    expect(modified).toContain(
+      "import type { LayoutLoadEvent } from './$types';",
+    );
     expect(modified).toMatch(/return \{\s*\.\.\.data,\s*ok: true\s*\};/);
   });
 

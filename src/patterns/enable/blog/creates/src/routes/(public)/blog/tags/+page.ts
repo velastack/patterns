@@ -1,7 +1,8 @@
+import type { PageLoadEvent } from "./$types";
 import { definePageMetaTags } from "svelte-meta-tags";
 import { getAllTags } from "#lib/content.js";
 
-export const load = async ({ parent }) => {
+export const load = async ({ parent }: PageLoadEvent) => {
   await parent();
 
   const allTags = getAllTags();

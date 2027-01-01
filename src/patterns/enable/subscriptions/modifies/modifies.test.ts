@@ -253,7 +253,7 @@ describe("subscriptions modifies (files other patterns edit too)", () => {
     modifyAppLayoutServer(target, appLayoutServerTemplate);
 
     expect(fs.readFileSync(target, "utf8")).toContain(
-      "export const load = async ({ locals }) => {",
+      "export const load = async ({ locals }: LayoutServerLoadEvent) => {",
     );
   });
 

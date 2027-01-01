@@ -3,11 +3,14 @@ import dedent from "dedent";
 import { Project, SyntaxKind } from "ts-morph";
 import type { ModifyOutcome } from "../../../../core/types";
 import { formatLikeSource } from "../../../../runtime/ts-morph-helpers";
+import { typeLoadEvent } from "../../../../runtime/load-function";
 
 export function modifyLayoutServer(layoutPath: string): ModifyOutcome {
   if (!fs.existsSync(layoutPath)) {
     const snippet = dedent`
-			export const load = async ({ locals }) => {
+			import type { LayoutServerLoadEvent } from "./$types";
+
+			export const load = async ({ locals }: LayoutServerLoadEvent) => {
 				return { user: locals.pb.authStore.record };
 			};
 		`;
@@ -85,6 +88,7 @@ export function modifyLayoutServer(layoutPath: string): ModifyOutcome {
       parameters: [{ name: "{ locals }" }],
       statements: `return { user: locals.pb.authStore.record };`,
     });
+    typeLoadEvent(sourceFile.getFunctionOrThrow("load"));
     formatLikeSource(sourceFile);
     sourceFile.saveSync();
     return { status: "success", changed: true };
@@ -100,6 +104,7 @@ export function modifyLayoutServer(layoutPath: string): ModifyOutcome {
   const params = fnLike.getParameters();
   if (params.length === 0) {
     fnLike.insertParameter(0, { name: "{ locals }" });
+    typeLoadEvent(fnLike);
   } else {
     const first = params[0];
     const original = first.getStructure();

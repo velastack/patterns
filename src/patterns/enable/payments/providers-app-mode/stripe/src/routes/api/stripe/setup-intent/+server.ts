@@ -1,7 +1,8 @@
+import type { RequestHandler } from "./$types";
 import stripe from "#lib/stripe.js";
 import { getStripeCustomerId } from "#lib/server/stripe-customer.js";
 
-export const POST = async ({ locals }) => {
+export const POST: RequestHandler = async ({ locals }) => {
   const user = locals.pb.authStore.record;
 
   if (!user) {

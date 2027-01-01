@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { error } from "@sveltejs/kit";
 import stripe from "#lib/stripe.js";
 import { getStripeCustomerId } from "#lib/server/stripe-customer.js";
@@ -26,7 +27,7 @@ const ACTIVE_SUBSCRIPTION_STATUSES = [
   "incomplete",
 ];
 
-export const load = async ({ locals, depends, parent }) => {
+export const load = async ({ locals, depends, parent }: PageServerLoadEvent) => {
   const { user } = await parent();
   depends("app:billing");
 
@@ -347,4 +348,4 @@ export const actions = {
       cancel_at_period_end: false,
     });
   },
-};
+} satisfies Actions;

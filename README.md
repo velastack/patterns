@@ -90,6 +90,13 @@ Within each pattern, we have `creates`, `modifies` and `preview-modifies` direct
 
 The `creates` directory is directly copied into the target project. Each file is bundled into the library using `import.meta.glob`.
 
+Route and hook files type their own exports, the way `sv migrate typescript-7` writes them: a `load` that takes
+the event as `({ locals }: PageServerLoadEvent)`, `actions` that end in `satisfies Actions`, a `GET: RequestHandler`,
+a `reroute: Reroute`, each imported from `./$types` or `@sveltejs/kit/hooks`. TypeScript 7 no longer types a
+route file's exports from the file's name, so an untyped event is an implicit `any` in a new project. The same
+goes for route code a generator builds from strings, and for a `load` a modifier gives a parameter
+(`typeLoadEvent` in `src/runtime/load-function.ts`).
+
 ### Modifies
 
 The `modifies` directory contains scripts that modify the target project. Modifications use `ts-morph` when possible.

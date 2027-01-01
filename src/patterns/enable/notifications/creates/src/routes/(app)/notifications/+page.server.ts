@@ -1,7 +1,8 @@
+import type { PageServerLoadEvent, Actions } from './$types';
 import { fail } from '@sveltejs/kit';
 import { requireUser } from '@velastack/pocketbase/auth';
 
-export const load = async ({ locals }) => {
+export const load = async ({ locals }: PageServerLoadEvent) => {
 	const user = requireUser();
 	const items = await locals.pb.collection('notifications').getFullList({
 		filter: locals.pb.filter('user = {:user}', { user: user.id }),
@@ -34,4 +35,4 @@ export const actions = {
 		}
 		return { success: true, count: unread.length };
 	}
-};
+} satisfies Actions;

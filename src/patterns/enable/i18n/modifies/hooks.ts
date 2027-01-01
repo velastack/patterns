@@ -4,6 +4,7 @@ import dedent from "dedent";
 import { Project, QuoteKind, SyntaxKind, type SourceFile } from "ts-morph";
 import type { ModifyOutcome } from "../../../../core/types";
 import {
+  ensureLeadingTypeImport,
   ensureNamedImport,
   formatLikeSource,
 } from "../../../../runtime/ts-morph-helpers";
@@ -21,6 +22,7 @@ const DELOCALIZE_HELPER = dedent`
  * deletes it again once the de-localizing reroute is all that is left.
  */
 export const HOOKS_SNIPPET = dedent`
+  import type { Reroute } from '@sveltejs/kit/hooks';
   import { deLocalizeDefault } from 'wuchale/url';
   import { matchUrl } from '#locales/main.url.js';
   import { locales } from '#locales/data.js';
@@ -31,12 +33,13 @@ export const HOOKS_SNIPPET = dedent`
     return path ?? url;
   };
 
-  export const reroute = ({ url }) => rerouteDeLocalize(url.pathname);
+  export const reroute: Reroute = ({ url }) => rerouteDeLocalize(url.pathname);
 `;
 
 const FAILURE_HINT = dedent`
   Compose your existing reroute in src/hooks.ts with the wuchale de-localizer:
 
+  import type { Reroute } from '@sveltejs/kit/hooks';
   import { deLocalizeDefault } from 'wuchale/url';
   import { matchUrl } from '#locales/main.url.js';
   import { locales } from '#locales/data.js';
@@ -47,7 +50,7 @@ const FAILURE_HINT = dedent`
     return path ?? url;
   };
 
-  export const reroute = ({ url }) => rerouteDeLocalize(existingReroute(url.pathname));
+  export const reroute: Reroute = ({ url }) => rerouteDeLocalize(existingReroute(url.pathname));
 `;
 
 /** What `enable-content-negotiation` leaves behind, to the whitespace. */
@@ -107,8 +110,9 @@ export function modifyHooksI18n(hooksPath: string): ModifyOutcome {
       return { status: "failed", message: FAILURE_HINT };
     }
     ensureDeLocalizeImports(sourceFile);
+    ensureLeadingTypeImport(sourceFile, "@sveltejs/kit/hooks", "Reroute");
     sourceFile.addStatements(
-      `\n${DELOCALIZE_HELPER}\n\nexport const reroute = ({ url }) => rerouteDeLocalize(url.pathname);\n`,
+      `\n${DELOCALIZE_HELPER}\n\nexport const reroute: Reroute = ({ url }) => rerouteDeLocalize(url.pathname);\n`,
     );
     formatLikeSource(sourceFile);
     sourceFile.saveSync();

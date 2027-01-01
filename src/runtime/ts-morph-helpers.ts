@@ -287,6 +287,31 @@ export function ensureNamedImport(
   );
 }
 
+/**
+ * `import type { name }` from `moduleSpecifier`, as the file's first import:
+ * where `sv migrate typescript-7` puts the type of a route or hook export.
+ */
+export function ensureLeadingTypeImport(
+  sf: SourceFile,
+  moduleSpecifier: string,
+  name: string,
+): void {
+  const existing = sf
+    .getImportDeclarations()
+    .find(
+      (d) => d.isTypeOnly() && d.getModuleSpecifierValue() === moduleSpecifier,
+    );
+  if (!existing) {
+    sf.insertImportDeclaration(0, {
+      isTypeOnly: true,
+      namedImports: [name],
+      moduleSpecifier,
+    });
+  } else if (!existing.getNamedImports().some((ni) => ni.getName() === name)) {
+    existing.addNamedImport(name);
+  }
+}
+
 function isCommentNode(node: Node): boolean {
   const kind = node.getKind();
   return (

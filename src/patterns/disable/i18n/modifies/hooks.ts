@@ -85,7 +85,8 @@ export function unmodifyHooksI18n(hooksPath: string): ModifyOutcome {
   }
 
   removeTopLevelStatementByIdentifier(sourceFile, DELOCALIZE_HELPER);
-  pruneUnusedImports(sourceFile, I18N_MODULES);
+  // `Reroute` with them, when the reroute it typed went too.
+  pruneUnusedImports(sourceFile, [...I18N_MODULES, "@sveltejs/kit/hooks"]);
 
   if (isEffectivelyEmpty(sourceFile)) {
     // Emptied rather than removed: the runtime turns an empty hooks.ts into a

@@ -1,3 +1,4 @@
+import type { Actions } from "./$types";
 import { error, fail } from "@sveltejs/kit";
 import { redirect } from "sveltekit-flash-message/server";
 import { zod4 } from "sveltekit-superforms/adapters";
@@ -88,4 +89,4 @@ export const actions = {
       cookies,
     );
   },
-};
+} satisfies Actions;

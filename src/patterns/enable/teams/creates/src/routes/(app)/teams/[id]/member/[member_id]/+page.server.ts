@@ -1,10 +1,11 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { fail, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { teamRoleSchema } from "#lib/schemas/teamRole.js";
 import { redirect } from "sveltekit-flash-message/server";
 import { setPocketbaseErrors } from "@velastack/pocketbase/form";
 
-export const load = async ({ locals, params }) => {
+export const load = async ({ locals, params }: PageServerLoadEvent) => {
   const member = await locals.pb
     .collection("team_memberships")
     .getOne(params.member_id);
@@ -36,4 +37,4 @@ export const actions = {
       cookies,
     );
   },
-};
+} satisfies Actions;

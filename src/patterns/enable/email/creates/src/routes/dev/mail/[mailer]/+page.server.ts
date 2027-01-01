@@ -1,8 +1,10 @@
+import type { PageServerLoadEvent } from './$types';
+
 // @wc-ignore-file
 import { error } from '@sveltejs/kit';
 import { locales, previews } from '../previews';
 
-export const load = async ({ params, url }) => {
+export const load = async ({ params, url }: PageServerLoadEvent) => {
 	const preview = (await previews()).find((candidate) => candidate.id === params.mailer);
 	if (!preview) error(404, `No mailer named ${params.mailer}`);
 

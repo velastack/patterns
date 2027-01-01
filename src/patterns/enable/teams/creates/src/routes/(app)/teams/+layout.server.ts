@@ -1,6 +1,7 @@
+import type { LayoutServerLoadEvent } from "./$types";
 import { isExpired } from "#lib/server/team-invites.js";
 
-export const load = async ({ locals, parent }) => {
+export const load = async ({ locals, parent }: LayoutServerLoadEvent) => {
   const { user, breadcrumbs } = await parent();
 
   const ownedTeams = await locals.pb.collection("teams").getFullList({

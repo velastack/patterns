@@ -1,3 +1,4 @@
+import type { PageLoadEvent } from './$types';
 import { error } from '@sveltejs/kit';
 import { currencyFrom } from '#lib/currency.svelte.js';
 import { marketCountry, storefront } from '#lib/shopify.js';
@@ -59,7 +60,7 @@ const PRODUCT = `#graphql
 
 export const prerender = false;
 
-export const load = async ({ params, parent }) => {
+export const load = async ({ params, parent }: PageLoadEvent) => {
 	const country = await marketCountry(currencyFrom(await parent()));
 	const { data, errors } = await storefront().request(PRODUCT, {
 		variables: { handle: params.handle, country }

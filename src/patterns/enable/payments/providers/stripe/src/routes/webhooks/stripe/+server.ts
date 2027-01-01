@@ -1,3 +1,4 @@
+import type { RequestHandler } from './$types';
 import Stripe from 'stripe';
 import { STRIPE_WEBHOOK_SECRET } from '$app/env/private';
 import stripe from '#lib/stripe.js';
@@ -23,7 +24,7 @@ async function verifyWebhookSignature(request: Request, webhookSecret: string): 
 	}
 }
 
-export const POST = async ({ request }) => {
+export const POST: RequestHandler = async ({ request }) => {
 	try {
 		const event = await verifyWebhookSignature(request, STRIPE_WEBHOOK_SECRET);
 

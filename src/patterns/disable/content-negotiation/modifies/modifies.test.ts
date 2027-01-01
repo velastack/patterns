@@ -5,6 +5,7 @@ import fs from "node:fs";
 
 import { unmodifyHooksServerNegotiate } from "./hooks.server";
 import { unmodifyHooksNegotiate } from "./hooks";
+import { modifyHooksNegotiate } from "../../../enable/content-negotiation/modifies/hooks";
 import { unmodifyRootLayoutNegotiate } from "./root-layout.svelte";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -119,6 +120,17 @@ describe("disable content-negotiation modifiers", () => {
   it("empties hooks.ts when it only contained the negotiate reroute", () => {
     const filePath = path.join(tempDir, "hooks.negotiate-only.ts");
     expect(fs.existsSync(filePath)).toBe(true);
+
+    const outcome = unmodifyHooksNegotiate(filePath);
+
+    expect(outcome).toEqual({ status: "success", changed: true });
+    expect(fs.readFileSync(filePath, "utf8")).toBe("");
+  });
+
+  it("empties the hooks.ts enable-content-negotiation writes today, its reroute typed", () => {
+    const filePath = path.join(tempDir, "typed", "hooks.ts");
+    modifyHooksNegotiate(filePath);
+    expect(fs.readFileSync(filePath, "utf8")).toContain("reroute: Reroute");
 
     const outcome = unmodifyHooksNegotiate(filePath);
 

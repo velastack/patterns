@@ -41,13 +41,22 @@ const BINDING_MODULES: ModuleMatch[] = [
   "wuchale/load-utils",
   localesModule("main.url"),
   libModule("url.ts"),
+  // The type of the load's event.
+  "./$types",
 ];
 
 /** The loads enable-i18n has written: today's, and the URL-only one before it. */
 const WRITTEN_LOADS = [LOAD_STATEMENT, LEGACY_LOAD_STATEMENT];
 
+/**
+ * Quotes and whitespace are the project's formatter's; the event's type is
+ * there or not with the TypeScript the project was enabled under.
+ */
 function normalize(source: string): string {
-  return source.replace(/["']/g, "'").replace(/\s+/g, "");
+  return source
+    .replace(/["']/g, "'")
+    .replace(/\s+/g, "")
+    .replace(":LayoutLoadEvent)", ")");
 }
 
 /**

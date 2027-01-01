@@ -1,9 +1,10 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { error } from "@sveltejs/kit";
 import stripe from "#lib/stripe.js";
 import { getStripeCustomerId } from "#lib/server/stripe-customer.js";
 import { requireUser } from "@velastack/pocketbase/auth";
 
-export const load = async ({ locals, depends, parent }) => {
+export const load = async ({ locals, depends, parent }: PageServerLoadEvent) => {
   const { user } = await parent();
   depends("app:billing");
 
@@ -111,4 +112,4 @@ export const actions = {
       }
     }
   },
-};
+} satisfies Actions;

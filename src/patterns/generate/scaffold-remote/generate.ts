@@ -351,7 +351,9 @@ function listServerSnippet(model: Model, fields: Field[], pb: string): string {
   const getFullListArgs = expand ? `{ expand: "${expand}" }` : "";
 
   return dedent`
-    export const load = async ({ locals }) => {
+    import type { PageServerLoadEvent } from "./$types";
+
+    export const load = async ({ locals }: PageServerLoadEvent) => {
       const ${model.pluralName} = await ${pb}.collection("${model.tableName}").getFullList(${getFullListArgs});
       return { ${model.pluralName} };
     };
@@ -365,7 +367,9 @@ function newServerSnippet(model: Model, fields: Field[], pb: string): string {
   const relationLoads = relationLoadLines(fields, pb);
   const relationVars = relationLoadReturnVars(fields);
   return dedent`
-    export const load = async ({ locals }) => {
+    import type { PageServerLoadEvent } from "./$types";
+
+    export const load = async ({ locals }: PageServerLoadEvent) => {
       ${relationLoads}
       return { ${relationVars} };
     };
@@ -437,9 +441,10 @@ function showServerSnippet(
   const expand = relationExpandParam(fields);
   const getOneArgs = expand ? `, { expand: "${expand}" }` : "";
   return dedent`
+    import type { PageServerLoadEvent, Actions } from "./$types";
     import { error, redirect } from "@sveltejs/kit";
 
-    export const load = async ({ locals, params }) => {
+    export const load = async ({ locals, params }: PageServerLoadEvent) => {
       try {
         const ${model.name} = await ${pb}.collection("${model.tableName}").getOne(params.id${getOneArgs});
         return { ${model.name} };
@@ -453,7 +458,7 @@ function showServerSnippet(
         await ${pb}.collection("${model.tableName}").delete(params.id);
         redirect(303, ${urlJsExpr(urls.list, dynamicParams)});
       },
-    };
+    } satisfies Actions;
   `;
 }
 
@@ -533,9 +538,10 @@ function editServerSnippet(model: Model, fields: Field[], pb: string): string {
   const relationVars = relationLoadReturnVars(fields);
   const relationReturn = relationVars ? `, ${relationVars}` : "";
   return dedent`
+    import type { PageServerLoadEvent } from "./$types";
     import { error } from "@sveltejs/kit";
 
-    export const load = async ({ locals, params }) => {
+    export const load = async ({ locals, params }: PageServerLoadEvent) => {
       let ${model.name};
       try {
         ${model.name} = await ${pb}.collection("${model.tableName}").getOne(params.id);

@@ -9,6 +9,7 @@ import {
   inspectEventParameter,
   newProject,
   returnedObject,
+  typeLoadEvent,
 } from "../../../../runtime/load-function";
 import { formatLikeSource } from "../../../../runtime/ts-morph-helpers";
 
@@ -85,6 +86,7 @@ export function modifyLayoutUniversal(layoutPath: string): ModifyOutcome {
     }
   } else if (event.kind === "none") {
     fn.addParameter({ name: "{ data }" });
+    typeLoadEvent(fn);
   }
 
   formatLikeSource(sourceFile);

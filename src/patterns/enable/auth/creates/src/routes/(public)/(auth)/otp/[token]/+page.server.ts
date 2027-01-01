@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { fail, message, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { otpSchema } from "#lib/schemas/otp.js";
@@ -5,7 +6,7 @@ import { redirect } from "@sveltejs/kit";
 import { dev } from "$app/env";
 import { getTokenPayload } from "pocketbase-sveltekit";
 
-export const load = async ({ locals }) => {
+export const load = async ({ locals }: PageServerLoadEvent) => {
   if (locals.pb.authStore.isValid) {
     redirect(303, "/dashboard");
   }
@@ -51,4 +52,4 @@ export const actions = {
 
     redirect(303, redirectUrl);
   },
-};
+} satisfies Actions;

@@ -3,20 +3,25 @@ import path from "node:path";
 import dedent from "dedent";
 import { Project, QuoteKind, SyntaxKind, type SourceFile } from "ts-morph";
 import type { ModifyOutcome } from "../../../../core/types";
-import { formatLikeSource } from "../../../../runtime/ts-morph-helpers";
+import {
+  ensureLeadingTypeImport,
+  formatLikeSource,
+} from "../../../../runtime/ts-morph-helpers";
 
 const NEGOTIATE_ONLY_SNIPPET = dedent`
+  import type { Reroute } from '@sveltejs/kit/hooks';
   import { reroute as negotiateReroute } from '#lib/negotiate.js';
 
-  export const reroute = ({ url }) => negotiateReroute(url.pathname);
+  export const reroute: Reroute = ({ url }) => negotiateReroute(url.pathname);
 `;
 
 const FAILURE_HINT = dedent`
   Compose your existing reroute in src/hooks.ts with the negotiation reroute:
 
+  import type { Reroute } from '@sveltejs/kit/hooks';
   import { reroute as negotiateReroute } from '#lib/negotiate.js';
 
-  export const reroute = ({ url }) => existingReroute(negotiateReroute(url.pathname));
+  export const reroute: Reroute = ({ url }) => existingReroute(negotiateReroute(url.pathname));
 `;
 
 function ensureNegotiateImport(sourceFile: SourceFile) {
@@ -63,8 +68,9 @@ export function modifyHooksNegotiate(hooksPath: string): ModifyOutcome {
 
   if (!rerouteDecl) {
     ensureNegotiateImport(sourceFile);
+    ensureLeadingTypeImport(sourceFile, "@sveltejs/kit/hooks", "Reroute");
     sourceFile.addStatements(
-      `\nexport const reroute = ({ url }) => negotiateReroute(url.pathname);\n`,
+      `\nexport const reroute: Reroute = ({ url }) => negotiateReroute(url.pathname);\n`,
     );
     formatLikeSource(sourceFile);
     sourceFile.saveSync();

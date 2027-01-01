@@ -6,7 +6,7 @@ import { generate as generatePreview } from "./generate.preview";
 import { withAuthEmailsNote } from "../email/notes";
 
 const SLUG = "enable-auth" as const;
-const VERSION = "1.6.1";
+const VERSION = "1.7.0";
 const SOURCE = "src/patterns/enable/auth";
 const DOCS = "/enable/auth";
 

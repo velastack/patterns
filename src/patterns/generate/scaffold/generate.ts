@@ -308,7 +308,9 @@ function listServerSnippet(model: Model, fields: Field[], pb: string): string {
   const getFullListArgs = expand ? `{ expand: "${expand}" }` : "";
 
   return dedent`
-    export const load = async ({ locals }) => {
+    import type { PageServerLoadEvent } from "./$types";
+
+    export const load = async ({ locals }: PageServerLoadEvent) => {
       const ${model.pluralName} = await ${pb}.collection("${model.tableName}").getFullList(${getFullListArgs});
       return { ${model.pluralName} };
     };
@@ -353,6 +355,7 @@ function newServerSnippet(
       : "form.data";
 
   return dedent`
+    import type { PageServerLoadEvent, Actions } from "./$types";
     import { fail, redirect } from "@sveltejs/kit";
     import { superValidate${withFiles ? ", withFiles" : ""} } from "sveltekit-superforms";
     import { zod4 } from "sveltekit-superforms/adapters";
@@ -360,7 +363,7 @@ function newServerSnippet(
     ${usesUser ? REQUIRE_USER_IMPORT : ""}
     import { ${model.schemaName} } from "#lib/schemas/${model.name}.js";
 
-    export const load = async ({ locals }) => {
+    export const load = async ({ locals }: PageServerLoadEvent) => {
       ${relationLoads}
       return { form: await superValidate(zod4(${model.schemaName}))${relationReturn} };
     };
@@ -387,7 +390,7 @@ function newServerSnippet(
 
         redirect(303, ${urlJsExprWithSuffix(urls.list, dynamicParams, `/\${${model.name}.id}`)});
       },
-    };
+    } satisfies Actions;
   `;
 }
 
@@ -401,9 +404,10 @@ function showServerSnippet(
   const expand = relationExpandParam(fields);
   const getOneArgs = expand ? `, { expand: "${expand}" }` : "";
   return dedent`
+    import type { PageServerLoadEvent, Actions } from "./$types";
     import { error, redirect } from "@sveltejs/kit";
 
-    export const load = async ({ locals, params }) => {
+    export const load = async ({ locals, params }: PageServerLoadEvent) => {
       try {
         const ${model.name} = await ${pb}.collection("${model.tableName}").getOne(params.id${getOneArgs});
         return { ${model.name} };
@@ -417,7 +421,7 @@ function showServerSnippet(
         await ${pb}.collection("${model.tableName}").delete(params.id);
         redirect(303, ${urlJsExpr(urls.list, dynamicParams)});
       },
-    };
+    } satisfies Actions;
   `;
 }
 
@@ -649,13 +653,14 @@ function editServerSnippet(
       : "form.data";
 
   return dedent`
+    import type { PageServerLoadEvent, Actions } from "./$types";
     import { error, fail, redirect } from "@sveltejs/kit";
     import { setPocketbaseErrors, setDefaultData } from "@velastack/pocketbase/form";
     import { superValidate${withFiles ? ", withFiles" : ""} } from "sveltekit-superforms";
     import { zod4 } from "sveltekit-superforms/adapters";
     import { ${model.schemaName} } from "#lib/schemas/${model.name}.js";
 
-    export const load = async ({ locals, params }) => {
+    export const load = async ({ locals, params }: PageServerLoadEvent) => {
       let ${model.name};
       try {
         ${model.name} = await ${pb}.collection("${model.tableName}").getOne(params.id);
@@ -687,7 +692,7 @@ function editServerSnippet(
         // Outside the try: redirect() throws, and the catch would swallow it.
         redirect(303, ${urlJsExprWithSuffix(urls.list, dynamicParams, "/${params.id}")});
       },
-    };
+    } satisfies Actions;
   `;
 }
 

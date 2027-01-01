@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent } from './$types';
 import { priceOptions } from '#lib/cart.svelte.js';
 
 /** The fields of the synced catalog this page reads. */
@@ -37,7 +38,7 @@ const firstImage = (product: ProductRecord): string | null =>
  * its default one-time price (or its first active one). A product's
  * `metadata.slug`, when set in the Stripe dashboard, names its page.
  */
-export const load = async ({ locals }) => {
+export const load = async ({ locals }: PageServerLoadEvent) => {
 	const [products, prices] = await Promise.all([
 		locals.admin.collection('stripe_products').getFullList<ProductRecord>({ sort: 'name' }),
 		locals.admin

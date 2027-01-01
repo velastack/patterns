@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import { Project, QuoteKind, SyntaxKind, type SourceFile } from "ts-morph";
 import type { ModifyOutcome } from "../../../../core/types";
-import { formatLikeSource } from "../../../../runtime/ts-morph-helpers";
+import {
+  formatLikeSource,
+  removeNamedImportIfUnused,
+} from "../../../../runtime/ts-morph-helpers";
 import { isLibSpecifier } from "../../../../runtime/lib-specifier";
 
 function removeNegotiateImport(sourceFile: SourceFile): boolean {
@@ -68,6 +71,7 @@ export function unmodifyHooksNegotiate(hooksPath: string): ModifyOutcome {
       SyntaxKind.VariableStatement,
     );
     stmt?.remove();
+    removeNamedImportIfUnused(sourceFile, "@sveltejs/kit/hooks", "Reroute");
   }
 
   removeNegotiateImport(sourceFile);
