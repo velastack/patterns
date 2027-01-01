@@ -6,13 +6,15 @@ import {
   ensureNamedImport,
   formatLikeSource,
 } from "../../../../runtime/ts-morph-helpers";
+import { typeLoadEvent } from "../../../../runtime/load-function";
 
 export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
   if (!fs.existsSync(layoutServerPath)) {
     const snippet = dedent`
+      import type { LayoutServerLoadEvent } from "./$types";
       import { requireUser } from "@velastack/pocketbase/auth";
 
-      export const load = async ({ locals, depends }) => {
+      export const load = async ({ locals, depends }: LayoutServerLoadEvent) => {
         const user = requireUser();
         const team = locals.team;
         const teams = await locals.pb.collection("teams").getFullList();
@@ -106,6 +108,7 @@ export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
         "return { user, team, teams, breadcrumbs };",
       ],
     });
+    typeLoadEvent(sourceFile.getFunctionOrThrow("load"));
     ensureNamedImport(sourceFile, "@velastack/pocketbase/auth", "requireUser");
     formatLikeSource(sourceFile);
     sourceFile.saveSync();
@@ -120,6 +123,7 @@ export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
   const params = fnLike.getParameters();
   if (params.length === 0) {
     fnLike.insertParameter(0, { name: "{ locals, depends }" });
+    typeLoadEvent(fnLike);
   } else {
     const first = params[0];
     const original = first.getStructure();

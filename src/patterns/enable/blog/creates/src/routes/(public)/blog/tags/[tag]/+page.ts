@@ -1,8 +1,9 @@
+import type { PageLoadEvent, EntryGenerator } from "./$types";
 import { error } from "@sveltejs/kit";
 import { definePageMetaTags } from "svelte-meta-tags";
 import { getAllTags, getBlogPostsByTag } from "#lib/content.js";
 
-export const load = async ({ params, parent }) => {
+export const load = async ({ params, parent }: PageLoadEvent) => {
   await parent();
 
   const blogPosts = getBlogPostsByTag(params.tag);
@@ -26,6 +27,6 @@ export const load = async ({ params, parent }) => {
   return { blogPosts, tag: params.tag, breadcrumbs, ...pageMetaTags };
 };
 
-export const entries = async () => {
+export const entries: EntryGenerator = async () => {
   return getAllTags().map(({ tag }) => ({ tag }));
 };

@@ -116,7 +116,7 @@ describe("enable content-negotiation modifiers", () => {
       "import { reroute as negotiateReroute } from '#lib/negotiate.js';",
     );
     expect(written).toContain(
-      "export const reroute = ({ url }) => negotiateReroute(url.pathname);",
+      "export const reroute: Reroute = ({ url }) => negotiateReroute(url.pathname);",
     );
   });
 

@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { redirect } from "@sveltejs/kit";
 import { fail, message, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
@@ -11,7 +12,7 @@ import {
   whatsappAuthMethod,
 } from "#lib/server/whatsapp.js";
 
-export const load = async ({ locals }) => {
+export const load = async ({ locals }: PageServerLoadEvent) => {
   const authMethods = await locals.admin.collection("users").listAuthMethods();
 
   if (locals.pb.authStore.isValid) {
@@ -164,4 +165,4 @@ export const actions = {
     );
     return redirect(303, redirectUrl);
   },
-};
+} satisfies Actions;

@@ -10,6 +10,7 @@ import {
   inspectEventParameter,
   newProject,
   returnedObject,
+  typeLoadEvent,
 } from "../../../../runtime/load-function";
 import { formatLikeSource } from "../../../../runtime/ts-morph-helpers";
 
@@ -106,6 +107,7 @@ export function modifyLayoutServerLocale(
     locals = `${event.name}.locals`;
   } else if (event.kind === "none") {
     fn.addParameter({ name: "{ locals }" });
+    typeLoadEvent(fn);
   } else {
     const elements = event.pattern.getElements();
     const existing = elements.find(

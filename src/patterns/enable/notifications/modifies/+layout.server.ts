@@ -6,6 +6,7 @@ import {
   ensureNamedImport,
   formatLikeSource,
 } from "../../../../runtime/ts-morph-helpers";
+import { typeLoadEvent } from "../../../../runtime/load-function";
 
 const AUTH_MODULE = "@velastack/pocketbase/auth";
 
@@ -31,9 +32,10 @@ const DEPENDS_STATEMENT = 'depends("app:notifications");';
 export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
   if (!fs.existsSync(layoutServerPath)) {
     const snippet = dedent`
+      import type { LayoutServerLoadEvent } from "./$types";
       import { requireUser } from "${AUTH_MODULE}";
 
-      export const load = async ({ locals, depends }) => {
+      export const load = async ({ locals, depends }: LayoutServerLoadEvent) => {
         ${USER_STATEMENT}
         ${FETCH_STATEMENT}
         ${NOTIFICATIONS_STATEMENT}
@@ -115,6 +117,7 @@ export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
         "return { notifications };",
       ],
     });
+    typeLoadEvent(sourceFile.getFunctionOrThrow("load"));
     ensureNamedImport(sourceFile, AUTH_MODULE, "requireUser");
     formatLikeSource(sourceFile);
     sourceFile.saveSync();
@@ -130,6 +133,7 @@ export function modifyLayoutServer(layoutServerPath: string): ModifyOutcome {
   const params = fnLike.getParameters();
   if (params.length === 0) {
     fnLike.insertParameter(0, { name: "{ locals, depends }" });
+    typeLoadEvent(fnLike);
   } else {
     const first = params[0];
     const original = first.getStructure();

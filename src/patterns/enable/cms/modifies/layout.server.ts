@@ -13,6 +13,7 @@ import {
   inspectEventParameter,
   newProject,
   returnedObject,
+  typeLoadEvent,
 } from "../../../../runtime/load-function";
 import { formatLikeSource } from "../../../../runtime/ts-morph-helpers";
 
@@ -186,6 +187,7 @@ export function modifyLayoutServer(
     );
   } else if (event.kind === "none") {
     fn.addParameter({ name: eventName });
+    typeLoadEvent(fn);
   }
 
   if (!fn.isAsync()) fn.setIsAsync(true);

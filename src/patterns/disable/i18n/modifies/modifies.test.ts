@@ -271,6 +271,20 @@ describe("disable i18n modifiers", () => {
     expect(fs.readFileSync(filePath, "utf8")).toBe("");
   });
 
+  it("empties the +layout.ts enable-i18n writes today, its event typed", () => {
+    const filePath = path.join(tempDir, "typed", "+layout.ts");
+    ensureRootLayoutI18n(filePath);
+    expect(fs.readFileSync(filePath, "utf8")).toContain(
+      "({ url, data }: LayoutLoadEvent)",
+    );
+
+    expect(unmodifyRootLayoutI18n(filePath)).toEqual({
+      status: "success",
+      changed: true,
+    });
+    expect(fs.readFileSync(filePath, "utf8")).toBe("");
+  });
+
   it("empties a legacy +layout.ts (pre-Kit 3 environment module)", () => {
     const filePath = path.join(tempDir, "src", "routes", "legacy-+layout.ts");
 

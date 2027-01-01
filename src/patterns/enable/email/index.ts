@@ -7,7 +7,7 @@ import { generate as generatePreview } from "./generate.preview";
 import { AUTH_EMAILS_NOTE, TEAM_INVITES_NOTE } from "./notes";
 
 const SLUG = "enable-email" as const;
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const SOURCE = "src/patterns/enable/email";
 const DOCS = "/enable/email";
 

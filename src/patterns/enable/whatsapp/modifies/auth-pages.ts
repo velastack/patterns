@@ -54,6 +54,8 @@ const STOCK = {
  * release that did: a project still has them until it runs the pattern again.
  * `auth-1.1` is signup before it had a one-time code. `auth-1.3` and
  * `whatsapp-1.0` gave the session cookie thirty days, which outlived its token.
+ * `auth-1.6` and `whatsapp-1.1` left the types of `load` and `actions` to be
+ * inferred from the file's name, which TypeScript 7 no longer does.
  */
 const ORIGINALS = raw(
   import.meta.glob<string>("../originals/**", {

@@ -1,7 +1,8 @@
+import type { PageServerLoadEvent } from "./$types";
 import { error, redirect } from "@sveltejs/kit";
 import { dev } from "$app/env";
 
-export const load = async ({ params, cookies, url, locals }) => {
+export const load = async ({ params, cookies, url, locals }: PageServerLoadEvent) => {
   const { id } = params;
   // Follow only a same-site path (`/x`, not `//host` or `/\host`):
   // `redirect()` throws on an external URL.

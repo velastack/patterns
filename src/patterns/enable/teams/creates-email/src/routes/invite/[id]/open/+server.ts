@@ -1,3 +1,4 @@
+import type { RequestHandler } from "./$types";
 import { redirect } from "@sveltejs/kit";
 import {
   holdsSecret,
@@ -14,7 +15,7 @@ import {
  * pages on the way. This route is outside `(app)` because a new person opens
  * it before they have an account.
  */
-export const GET = async ({ params, url, locals, cookies }) => {
+export const GET: RequestHandler = async ({ params, url, locals, cookies }) => {
   const page = `/invite/${params.id}`;
   const token = url.searchParams.get("token");
 

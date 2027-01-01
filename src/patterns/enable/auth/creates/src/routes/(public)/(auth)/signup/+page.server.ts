@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { redirect } from "@sveltejs/kit";
 import { fail, message, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
@@ -7,7 +8,7 @@ import { dev } from "$app/env";
 import { getTokenPayload } from "pocketbase-sveltekit";
 import { signupSchema } from "#lib/schemas/signup.js";
 
-export const load = async ({ locals, url }) => {
+export const load = async ({ locals, url }: PageServerLoadEvent) => {
   const authMethods = await locals.admin.collection("users").listAuthMethods();
 
   if (locals.pb.authStore.isValid) {
@@ -129,4 +130,4 @@ export const actions = {
     );
     return redirect(303, redirectUrl);
   },
-};
+} satisfies Actions;

@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent } from './$types';
 import { error } from '@sveltejs/kit';
 import stripe from '#lib/stripe.js';
 
@@ -19,7 +20,7 @@ interface OrderLineRecord {
  * The order as the webhook recorded it, with its lines; until that event has
  * arrived (it usually has), Stripe's own summary of the session.
  */
-export const load = async ({ url, locals }) => {
+export const load = async ({ url, locals }: PageServerLoadEvent) => {
 	const id = url.searchParams.get('session_id');
 	if (!id) error(404, 'Not found');
 

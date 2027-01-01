@@ -1,10 +1,11 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { fail, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { resetSchema } from "#lib/schemas/reset.js";
 import { redirect } from "@sveltejs/kit";
 import { setFlash } from "sveltekit-flash-message/server";
 
-export const load = async ({ locals }) => {
+export const load = async ({ locals }: PageServerLoadEvent) => {
   if (locals.pb.authStore.isValid) {
     redirect(303, "/dashboard");
   }
@@ -46,4 +47,4 @@ export const actions = {
 
     return { form };
   },
-};
+} satisfies Actions;

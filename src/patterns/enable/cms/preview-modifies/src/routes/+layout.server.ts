@@ -1,3 +1,4 @@
+import type { LayoutServerLoad } from './$types';
 import { loadFlash } from 'sveltekit-flash-message/server';
 import { defineBaseMetaTags } from 'svelte-meta-tags';
 import { error, redirect } from '@sveltejs/kit';
@@ -42,4 +43,4 @@ export const load = loadFlash(async (event) => {
 		cms,
 		...baseTags
 	};
-});
+}) satisfies LayoutServerLoad;

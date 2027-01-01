@@ -1,3 +1,4 @@
+import type { Actions } from "./$types";
 import { fail, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { teamSchema } from "#lib/schemas/team.js";
@@ -44,4 +45,4 @@ export const actions = {
 
     redirect("/teams", { type: "toast", message: "Team created" }, cookies);
   },
-};
+} satisfies Actions;

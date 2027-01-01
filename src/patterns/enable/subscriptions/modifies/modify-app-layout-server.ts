@@ -5,6 +5,7 @@ import {
   ensureBlankLineAfterImports,
   formatLikeSource,
 } from "../../../../runtime/ts-morph-helpers";
+import { typeLoadEvent } from "../../../../runtime/load-function";
 
 const LOAD_LINE =
   "const subscription = await loadActiveSubscription(locals, user.id);";
@@ -95,6 +96,7 @@ export function modifyAppLayoutServer(
   const params = load.fn.getParameters();
   if (params.length === 0) {
     load.fn.insertParameter(0, { name: "{ locals }" });
+    typeLoadEvent(load.fn);
   } else {
     const first = params[0]!;
     const pattern = first.getNameNode().asKind(SyntaxKind.ObjectBindingPattern);

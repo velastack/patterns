@@ -1,3 +1,4 @@
+import type { RequestHandler } from "./$types";
 import stripe from "#lib/stripe.js";
 import type { Stripe } from "stripe";
 
@@ -31,7 +32,7 @@ const createPaymentIntent = async (price: Stripe.Price) => {
   };
 };
 
-export const POST = async ({ request, locals }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
   let body;
   try {
     body = await request.json();

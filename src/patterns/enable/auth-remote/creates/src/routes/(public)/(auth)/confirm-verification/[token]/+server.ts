@@ -1,7 +1,8 @@
+import type { RequestHandler } from "./$types";
 import { redirect } from "@sveltejs/kit";
 import { setFlash } from "sveltekit-flash-message/server";
 
-export const GET = async ({ params, locals, cookies }) => {
+export const GET: RequestHandler = async ({ params, locals, cookies }) => {
   let message = "";
   let redirectPath = "";
 

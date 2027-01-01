@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { superValidate, fail, withFiles } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { setFlash } from "sveltekit-flash-message/server";
@@ -6,7 +7,7 @@ import { changeEmailSchema } from "#lib/schemas/changeEmail.js";
 import { changePasswordSchema } from "#lib/schemas/changePassword.js";
 import { requireUser } from "@velastack/pocketbase/auth";
 
-export const load = async ({ parent }) => {
+export const load = async ({ parent }: PageServerLoadEvent) => {
   const { user } = await parent();
 
   const profileForm = await superValidate(
@@ -92,4 +93,4 @@ export const actions = {
     );
     return {};
   },
-};
+} satisfies Actions;

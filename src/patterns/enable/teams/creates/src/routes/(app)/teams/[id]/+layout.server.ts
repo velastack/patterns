@@ -1,10 +1,11 @@
+import type { LayoutServerLoadEvent } from "./$types";
 import { redirect } from "@sveltejs/kit";
 import { superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { teamSchema } from "#lib/schemas/team.js";
 import { isExpired } from "#lib/server/team-invites.js";
 
-export const load = async ({ params, locals, parent }) => {
+export const load = async ({ params, locals, parent }: LayoutServerLoadEvent) => {
   const { user, breadcrumbs } = await parent();
   const { id } = params;
 

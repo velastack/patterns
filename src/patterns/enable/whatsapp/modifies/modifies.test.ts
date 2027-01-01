@@ -44,6 +44,23 @@ const SOURCES = {
     path.join(__dirname, "../originals/whatsapp-1.0/remote"),
     path.join(__dirname, "../templates/remote"),
   ],
+  // enable-auth 1.6 and enable-whatsapp 1.1: `load` and `actions` untyped.
+  "base-1.6": [
+    path.join(__dirname, "../originals/auth-1.6/base"),
+    path.join(patterns, "enable/auth/creates"),
+  ],
+  "remote-1.6": [
+    path.join(__dirname, "../originals/auth-1.6/remote"),
+    path.join(patterns, "enable/auth-remote/creates"),
+  ],
+  "whatsapp-base-1.1": [
+    path.join(__dirname, "../originals/whatsapp-1.1/base"),
+    path.join(__dirname, "../templates/base"),
+  ],
+  "whatsapp-remote-1.1": [
+    path.join(__dirname, "../originals/whatsapp-1.1/remote"),
+    path.join(__dirname, "../templates/remote"),
+  ],
 };
 const TEMPLATES = {
   base: [path.join(__dirname, "../templates/base")],
@@ -164,6 +181,53 @@ describe("swapAuthPages", () => {
       for (const rel of written) {
         expect(fs.readFileSync(path.join(tempDir, rel), "utf8")).toContain(
           "maxAge: 60 * 60 * 24 * 30",
+        );
+      }
+      const disabled = await swapAuthPages(tempDir, "disable", hint);
+      for (const rel of files) {
+        expect(disabled.get(path.join(tempDir, rel))).toEqual({
+          status: "success",
+          changed: true,
+        });
+        expect(fs.readFileSync(path.join(tempDir, rel), "utf8")).toBe(
+          read(SOURCES[shape], rel),
+        );
+      }
+    });
+  }
+
+  for (const shape of ["base", "remote"] as const) {
+    it(`swaps the ${shape} pages a project has from before their loads and actions were typed`, async () => {
+      const AUTH = "src/routes/(public)/(auth)";
+      const written = [
+        `${AUTH}/login/+page.server.ts`,
+        `${AUTH}/signup/+page.server.ts`,
+      ];
+      const files = allFiles(modeOf(shape));
+
+      // As enable-auth 1.6 wrote them.
+      writeProject(`${shape}-1.6`);
+      for (const rel of written) {
+        expect(fs.readFileSync(path.join(tempDir, rel), "utf8")).not.toContain(
+          "./$types",
+        );
+      }
+      const enabled = await swapAuthPages(tempDir, "enable", hint);
+      for (const rel of files) {
+        expect(enabled.get(path.join(tempDir, rel))).toEqual({
+          status: "success",
+          changed: true,
+        });
+        expect(fs.readFileSync(path.join(tempDir, rel), "utf8")).toBe(
+          read(TEMPLATES[shape], rel),
+        );
+      }
+
+      // As enable-whatsapp 1.1 left them.
+      writeProject(`whatsapp-${shape}-1.1`);
+      for (const rel of written) {
+        expect(fs.readFileSync(path.join(tempDir, rel), "utf8")).not.toContain(
+          "./$types",
         );
       }
       const disabled = await swapAuthPages(tempDir, "disable", hint);

@@ -1,3 +1,4 @@
+import type { PageLoadEvent } from './$types';
 import { error } from '@sveltejs/kit';
 import { currencyFrom } from '#lib/currency.svelte.js';
 import { marketCountry, storefront } from '#lib/shopify.js';
@@ -41,7 +42,7 @@ const PRODUCTS = `#graphql
 // the browser. It is not prerendered: the catalog changes without a rebuild.
 export const prerender = false;
 
-export const load = async ({ parent }) => {
+export const load = async ({ parent }: PageLoadEvent) => {
 	// Priced by Shopify in the visitor's currency, when the store has a market in it.
 	const country = await marketCountry(currencyFrom(await parent()));
 	const { data, errors } = await storefront().request(PRODUCTS, { variables: { country } });

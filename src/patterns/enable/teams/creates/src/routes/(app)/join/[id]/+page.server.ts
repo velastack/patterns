@@ -1,9 +1,10 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { error } from "@sveltejs/kit";
 import { redirect } from "sveltekit-flash-message/server";
 import { requireUser } from "@velastack/pocketbase/auth";
 import { joinTeam } from "#lib/server/team-invites.js";
 
-export const load = async ({ params, locals }) => {
+export const load = async ({ params, locals }: PageServerLoadEvent) => {
   let invite;
   try {
     invite = await locals.pb.collection("team_invite_links").getOne(params.id, {
@@ -40,4 +41,4 @@ export const actions = {
       cookies,
     );
   },
-};
+} satisfies Actions;

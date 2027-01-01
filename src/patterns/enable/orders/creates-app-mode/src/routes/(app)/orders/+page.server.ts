@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent } from './$types';
 import { redirect } from '@sveltejs/kit';
 
 /** The fields of an order this page reads. */
@@ -10,7 +11,7 @@ interface OrderRecord {
 }
 
 /** The signed-in user's orders, newest first. */
-export const load = async ({ locals, parent }) => {
+export const load = async ({ locals, parent }: PageServerLoadEvent) => {
 	const { user } = await parent();
 	if (!user) redirect(303, '/login');
 

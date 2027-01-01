@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent } from './$types';
 import { error, redirect } from '@sveltejs/kit';
 
 interface OrderRecord {
@@ -20,7 +21,7 @@ interface OrderLineRecord {
 }
 
 /** One of the signed-in user's orders, with its lines. Anyone else's is not found. */
-export const load = async ({ locals, params, parent }) => {
+export const load = async ({ locals, params, parent }: PageServerLoadEvent) => {
 	const { user } = await parent();
 	if (!user) redirect(303, '/login');
 

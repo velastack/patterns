@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { fail, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { welcomeSchema } from "#lib/schemas/welcome.js";
@@ -15,7 +16,7 @@ function nextUrl(url: URL) {
 
 // Accounts made with a one-time code start without a name, so signup sends
 // them here once the code checks out, to pick the name the app shows.
-export const load = async ({ locals, url }) => {
+export const load = async ({ locals, url }: PageServerLoadEvent) => {
   if (!locals.pb.authStore.isValid) {
     redirect(303, "/login");
   }
@@ -45,4 +46,4 @@ export const actions = {
 
     redirect(303, nextUrl(url));
   },
-};
+} satisfies Actions;

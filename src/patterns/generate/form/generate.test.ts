@@ -261,7 +261,9 @@ describe("generate form pattern", () => {
       );
       expect([...read].sort()).toEqual(["form", "users"]);
 
-      expect(server?.content).toContain("load = async ({ locals }) =>");
+      expect(server?.content).toContain(
+        "load = async ({ locals }: PageServerLoadEvent) =>",
+      );
       // One fetch per collection, however many fields point at it.
       expect(
         server?.content.match(

@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent, Actions } from "./$types";
 import { fail, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { confirmResetSchema } from "#lib/schemas/confirmReset.js";
@@ -5,7 +6,7 @@ import { redirect } from "@sveltejs/kit";
 import { setFlash } from "sveltekit-flash-message/server";
 import { getTokenPayload } from "pocketbase-sveltekit";
 
-export const load = async ({ params }) => {
+export const load = async ({ params }: PageServerLoadEvent) => {
   // The reset token is a JWT carrying the account email. Expose it so the
   // page can render a hidden username field for password managers.
   const { email } = getTokenPayload(params.token);
@@ -41,4 +42,4 @@ export const actions = {
     );
     return redirect(303, "/login");
   },
-};
+} satisfies Actions;

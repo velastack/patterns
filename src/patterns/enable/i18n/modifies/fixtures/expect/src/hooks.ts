@@ -1,3 +1,4 @@
+import type { Reroute } from "@sveltejs/kit/hooks";
 import { deLocalizeDefault } from "wuchale/url";
 import { matchUrl } from "#locales/main.url.js";
 import { locales } from "#locales/data.js";
@@ -8,4 +9,4 @@ const rerouteDeLocalize = (url: string) => {
   return path ?? url;
 };
 
-export const reroute = ({ url }) => rerouteDeLocalize(url.pathname);
+export const reroute: Reroute = ({ url }) => rerouteDeLocalize(url.pathname);

@@ -1,6 +1,7 @@
+import type { LayoutServerLoadEvent } from "./$types";
 import { requireUser } from "@velastack/pocketbase/auth";
 
-export const load = async ({ locals, depends }) => {
+export const load = async ({ locals, depends }: LayoutServerLoadEvent) => {
   const user = requireUser();
   const team = locals.team;
   const teams = await locals.pb.collection("teams").getFullList();

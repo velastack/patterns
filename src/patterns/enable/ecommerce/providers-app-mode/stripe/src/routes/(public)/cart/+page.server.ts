@@ -1,3 +1,4 @@
+import type { Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 import Stripe from 'stripe';
 import stripe from '#lib/stripe.js';
@@ -89,4 +90,4 @@ export const actions = {
 		// SvelteKit 3 redirects off-site only when told to.
 		redirect(303, session.url!, { external: true });
 	}
-};
+} satisfies Actions;

@@ -1,3 +1,4 @@
+import type { Actions } from "./$types";
 import { randomBytes } from "node:crypto";
 import { error, fail } from "@sveltejs/kit";
 import { redirect } from "sveltekit-flash-message/server";
@@ -170,4 +171,4 @@ export const actions = {
       cookies,
     );
   },
-};
+} satisfies Actions;

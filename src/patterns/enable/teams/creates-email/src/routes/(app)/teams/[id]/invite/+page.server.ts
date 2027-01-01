@@ -1,3 +1,4 @@
+import type { Actions } from "./$types";
 import { fail, setError, superValidate } from "sveltekit-superforms";
 import { zod4 } from "sveltekit-superforms/adapters";
 import { teamInviteSchema } from "#lib/schemas/teamInvite.js";
@@ -121,4 +122,4 @@ export const actions = {
       cookies,
     );
   },
-};
+} satisfies Actions;

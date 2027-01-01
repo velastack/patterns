@@ -1,3 +1,4 @@
+import type { PageServerLoadEvent } from './$types';
 import { error } from '@sveltejs/kit';
 import { priceOptions } from '#lib/cart.svelte.js';
 
@@ -31,7 +32,7 @@ const images = (product: ProductRecord): string[] =>
  * One product and its active one-time prices (sizes, say), by its
  * `metadata.slug` from the Stripe dashboard or its id.
  */
-export const load = async ({ locals, params }) => {
+export const load = async ({ locals, params }: PageServerLoadEvent) => {
 	const products = locals.admin.collection('stripe_products');
 	const product = await products
 		.getFirstListItem<ProductRecord>(
