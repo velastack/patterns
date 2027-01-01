@@ -2,7 +2,7 @@ import { builtinModules } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import dts from "unplugin-dts/vite";
+import { dts } from "rolldown-plugin-dts";
 import pkg from "./package.json" with { type: "json" };
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -36,6 +36,10 @@ export default defineConfig({
     exclude: ["src/patterns/**/src/**"],
     setupFiles: ["./src/core/test-utils.ts"],
   },
+  // Vite would otherwise strip the types out of the declarations
+  // rolldown-plugin-dts generates, leaving it nothing to bundle. Setting
+  // `exclude` replaces Vite's default, so `.js` stays excluded too.
+  oxc: { exclude: [/\.js$/, /\.d\.[cm]?ts$/] },
   build: {
     lib: {
       entry: resolve(__dirname, "src/index.ts"),
@@ -48,31 +52,32 @@ export default defineConfig({
     rolldownOptions: {
       external: (id) => nodeBuiltinIds.has(id) || isExternalDependency(id),
       output: {
-        entryFileNames: "index.js",
+        entryFileNames: "[name].js",
         chunkFileNames: "chunks/[name]-[hash].js",
       },
     },
   },
   plugins: [
-    dts({
-      bundleTypes: true,
-      insertTypesEntry: true,
-      exclude: [
-        "**/node_modules/**",
-        "**/fixtures/**",
-        "**/preview-modifies/**",
-        "**/creates/**",
-        "**/creates-app-mode/**",
-        "**/creates-server/**",
-        "**/creates-notifications/**",
-        "**/creates-auth/**",
-        "**/creates-email/**",
-        "**/creates-backend/**",
-        "**/variants/**",
-        "**/providers/**",
-        "**/providers-app-mode/**",
-        "**/providers-cms/**",
-      ],
-    }),
+    // `apply` keeps it out of vitest, which starts a dev server from this
+    // config with no build entries for it to read.
+    ...dts({ generator: "tsgo" }).map((plugin) => ({
+      ...plugin,
+      apply: "build" as const,
+    })),
+    {
+      // A module that imports only types from a package (`import { type
+      // SourceFile } from "ts-morph"`) leaves a bare `import "ts-morph"` in
+      // the bundled declarations once those types turn out to be unused in
+      // the public API. Declarations have no side effects to import, and
+      // consumers do not have this package's devDependencies.
+      name: "strip-bare-declaration-imports",
+      generateBundle(_options, bundle) {
+        for (const [fileName, chunk] of Object.entries(bundle)) {
+          if (chunk.type !== "chunk" || !/\.d\.[cm]?ts$/.test(fileName))
+            continue;
+          chunk.code = chunk.code.replace(/^import "[^"]+";\n/gm, "");
+        }
+      },
+    },
   ],
 });

@@ -9,14 +9,6 @@ updates:
         update-types:
           - minor
           - patch
-    ignore:
-      # TypeScript 7 has no JavaScript compiler API, which unplugin-dts needs:
-      # with its @typescript/typescript6 fallback installed, API Extractor
-      # still fails to bundle the declarations. Bump manually once the
-      # declaration build works on 7.
-      - dependency-name: typescript
-        update-types:
-          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: /
     schedule:
