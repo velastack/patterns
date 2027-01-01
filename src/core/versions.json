@@ -1,5 +1,5 @@
 {
-  "node": "22.22.0",
+  "node": "24.22.0",
   "packages": {
     "@ai-sdk/anthropic": "^4.0.120",
     "@ai-sdk/openai": "^4.0.134",
