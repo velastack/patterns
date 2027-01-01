@@ -22,7 +22,7 @@
     "pocketbase"
   ],
   "engines": {
-    "node": ">=22.22"
+    "node": ">=24.22"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

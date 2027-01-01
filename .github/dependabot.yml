@@ -10,8 +10,10 @@ updates:
           - minor
           - patch
     ignore:
-      # TypeScript 7 (native port) is outside @sveltejs/kit's peer range
-      # (^6.0.0) and breaks `npm ci`. Bump manually once Kit supports it.
+      # TypeScript 7 has no JavaScript compiler API, which unplugin-dts needs:
+      # with its @typescript/typescript6 fallback installed, API Extractor
+      # still fails to bundle the declarations. Bump manually once the
+      # declaration build works on 7.
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
