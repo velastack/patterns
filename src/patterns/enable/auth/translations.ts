@@ -182,6 +182,8 @@ export const AUTH_TRANSLATIONS: CatalogEntry[] = [
       "Te enviamos un enlace de confirmación a tu nuevo correo.",
     "Password updated successfully.":
       "Tu contraseña se actualizó correctamente.",
+    "Password updated. Log in again to continue.":
+      "Tu contraseña se actualizó. Inicia sesión de nuevo para continuar.",
     "Your account has no email.": "Tu cuenta no tiene correo.",
     "We sent a verification email to your email.":
       "Te enviamos un correo de verificación.",

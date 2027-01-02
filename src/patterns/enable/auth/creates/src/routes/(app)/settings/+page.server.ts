@@ -6,6 +6,9 @@ import { profileSchema } from "#lib/schemas/profile.js";
 import { changeEmailSchema } from "#lib/schemas/changeEmail.js";
 import { changePasswordSchema } from "#lib/schemas/changePassword.js";
 import { requireUser } from "@velastack/pocketbase/auth";
+import { redirect } from "@sveltejs/kit";
+import { dev } from "$app/env";
+import { getTokenPayload } from "pocketbase-sveltekit";
 
 export const load = async ({ parent }: PageServerLoadEvent) => {
   const { user } = await parent();
@@ -71,6 +74,47 @@ export const actions = {
     await locals.admin.collection("users").update(user.id, {
       password: form.data.password,
       passwordConfirm: form.data.passwordConfirm,
+    });
+
+    // PocketBase ends every session of an account whose password changes,
+    // this one included: the token in `locals.pb` is refused from here on,
+    // by the loads that run for this response too. Sign in again with the
+    // new password, so the visitor stays signed in.
+    locals.pb.authStore.clear();
+    if (user.email) {
+      try {
+        await locals.pb
+          .collection("users")
+          .authWithPassword(user.email, form.data.password);
+      } catch (error) {
+        console.error("Failed to sign in after a password change:", error);
+      }
+    }
+
+    if (!locals.pb.authStore.isValid) {
+      // No email to sign in with (an account made with a phone number), or
+      // PocketBase would not sign it in by password. The session is over
+      // either way: end it here and say so, before the next request does.
+      locals.pb.authStore.clearCookie(cookies);
+      setFlash(
+        {
+          type: "toast",
+          message: "Password updated. Log in again to continue.",
+        },
+        cookies,
+      );
+      redirect(303, "/login");
+    }
+
+    const cookie = locals.pb.authStore.getCookie();
+    cookies.set("pb_auth", cookie, {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: !dev,
+      // The cookie goes when its token does: PocketBase turns away every
+      // request that carries an expired token, sign-in included.
+      expires: new Date(getTokenPayload(locals.pb.authStore.token).exp * 1000),
     });
 
     setFlash(
