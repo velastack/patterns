@@ -1,9 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import PocketBase from "pocketbase";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { POCKETBASE_BIN_ENV } from "../core/constants";
-import { pocketbaseCommand } from "./pocketbase";
+import { createPocketbaseClient, pocketbaseCommand } from "./pocketbase";
 
 const tempDirs: string[] = [];
 
@@ -93,5 +94,40 @@ describe("pocketbaseCommand", () => {
     ).rejects.toThrow(
       `VELA_POCKETBASE_BIN points at ${missing}, which does not exist.`,
     );
+  });
+});
+
+describe("createPocketbaseClient", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A token the SDK takes for a fresh sign-in: unexpired, an hour to go. */
+  function token() {
+    const part = (value: object) =>
+      Buffer.from(JSON.stringify(value)).toString("base64url");
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    return `${part({ alg: "HS256" })}.${part({ exp, type: "auth", collectionId: "pbc_3142635823" })}.signature`;
+  }
+
+  const record = {
+    id: "superuser000001",
+    collectionId: "pbc_3142635823",
+    collectionName: "_superusers",
+  };
+
+  it("leaves no timer behind after a sign-in, so the command can exit", () => {
+    vi.useFakeTimers();
+
+    // What the SDK does when left alone: the reason this function exists.
+    const plain = new PocketBase("http://localhost:8090");
+    plain.authStore.save(token(), record);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.clearAllTimers();
+
+    const pb = createPocketbaseClient("http://localhost:8090");
+    pb.authStore.save(token(), record);
+    expect(pb.authStore.isValid).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
