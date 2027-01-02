@@ -63,6 +63,24 @@ export function getPocketbaseMetadata(cwd: string): {
   return null;
 }
 
+/**
+ * A client for a command that has to end by itself.
+ *
+ * From 0.30 the SDK schedules an `authRefresh` for 6 seconds before the token
+ * expires, as soon as a sign-in succeeds. A pending timer keeps a Node process
+ * alive, so a command that signed in would print its last line and never
+ * exit. A command is done long before its token is, so nothing is lost by
+ * turning the refresh off.
+ *
+ * `autoAuthRefresh` does not exist before 0.30, which the peer range still
+ * admits; there is no timer to turn off there.
+ */
+export function createPocketbaseClient(url: string): PocketBase {
+  const pb = new PocketBase(url);
+  if (typeof pb.autoAuthRefresh === "function") pb.autoAuthRefresh(false);
+  return pb;
+}
+
 export async function authWithRetries(
   pb: PocketBase,
   email: string,
@@ -151,7 +169,7 @@ export async function withPocketbase(
   const metadata = getPocketbaseMetadata(cwd);
   if (metadata) {
     if (metadata.pocketbaseUrl) {
-      const pb = new PocketBase(metadata.pocketbaseUrl);
+      const pb = createPocketbaseClient(metadata.pocketbaseUrl);
       await authWithRetries(
         pb,
         process.env.POCKETBASE_SUPERUSER_EMAIL!,
@@ -207,7 +225,7 @@ export async function withPocketbase(
       exited,
     ]);
 
-    const pb = new PocketBase(`http://${host}:${port}`);
+    const pb = createPocketbaseClient(`http://${host}:${port}`);
     await authWithRetries(
       pb,
       process.env.POCKETBASE_SUPERUSER_EMAIL!,
