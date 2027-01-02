@@ -1,5 +1,5 @@
 import { form, getRequestEvent } from "$app/server";
-import { error } from "@sveltejs/kit";
+import { error, invalid } from "@sveltejs/kit";
 import { setFlash } from "sveltekit-flash-message/server";
 import { requireUser } from "@velastack/pocketbase/auth";
 import { profileSchema } from "#lib/schemas/profile.js";
@@ -30,11 +30,26 @@ export const updateProfileForm = form(profileSchema, async (data) => {
   return { success: true };
 });
 
-export const changeEmailForm = form(changeEmailSchema, async (data) => {
+export const changeEmailForm = form(changeEmailSchema, async (data, issue) => {
   requireUser();
   const { locals, cookies } = getRequestEvent();
 
-  await locals.pb.collection("users").requestEmailChange(data.email);
+  try {
+    await locals.pb.collection("users").requestEmailChange(data.email);
+  } catch (err: any) {
+    // PocketBase refuses an address it will not take: the account's own, or
+    // one another account has. Anything else is not the visitor's doing, and
+    // the page alone would not tell them apart.
+    if (err.response?.data?.newEmail) {
+      invalid(issue.email("This email address cannot be used."));
+    }
+    console.error("Failed to request an email change:", err);
+    invalid(
+      issue.email(
+        "We could not send the confirmation link. Try again in a moment.",
+      ),
+    );
+  }
   setFlash(
     {
       type: "toast",

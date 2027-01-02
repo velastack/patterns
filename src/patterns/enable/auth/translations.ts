@@ -110,6 +110,10 @@ export const AUTH_TRANSLATIONS: CatalogEntry[] = [
   ...messages(`${AUTH}/confirm-reset/[token]/+page.server.ts`, {
     "Password reset successfully.":
       "Tu contraseña se restableció correctamente.",
+    "This link is invalid or has expired. Request a new one.":
+      "Este enlace no es válido o ya venció. Solicita uno nuevo.",
+    "We could not reset your password. Try again in a moment.":
+      "No pudimos restablecer tu contraseña. Inténtalo de nuevo en un momento.",
   }),
 
   ...messages(`${AUTH}/confirm-email-change/[token]/+page.svelte`, {
@@ -120,6 +124,9 @@ export const AUTH_TRANSLATIONS: CatalogEntry[] = [
   }),
   ...messages(`${AUTH}/confirm-email-change/[token]/+page.server.ts`, {
     "Email changed successfully.": "Tu correo se cambió correctamente.",
+    "Incorrect password.": "La contraseña no es correcta.",
+    "We could not change your email. Try again in a moment.":
+      "No pudimos cambiar tu correo. Inténtalo de nuevo en un momento.",
   }),
 
   ...messages(`${AUTH}/otp/[token]/+page.svelte`, {
@@ -180,6 +187,9 @@ export const AUTH_TRANSLATIONS: CatalogEntry[] = [
     "Profile updated successfully.": "Tu perfil se actualizó correctamente.",
     "We sent a confirmation link to your new email.":
       "Te enviamos un enlace de confirmación a tu nuevo correo.",
+    "This email address cannot be used.": "Este correo no se puede usar.",
+    "We could not send the confirmation link. Try again in a moment.":
+      "No pudimos enviar el enlace de confirmación. Inténtalo de nuevo en un momento.",
     "Password updated successfully.":
       "Tu contraseña se actualizó correctamente.",
     "Your account has no email.": "Tu cuenta no tiene correo.",

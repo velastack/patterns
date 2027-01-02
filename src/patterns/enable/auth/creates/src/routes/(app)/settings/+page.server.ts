@@ -48,7 +48,29 @@ export const actions = {
       return fail(400, { emailForm: form });
     }
 
-    await locals.pb.collection("users").requestEmailChange(form.data.email);
+    try {
+      await locals.pb.collection("users").requestEmailChange(form.data.email);
+    } catch (error: any) {
+      // PocketBase refuses an address it will not take: the account's own,
+      // or one another account has. Anything else is not the visitor's
+      // doing, and the page alone would not tell them apart.
+      const refused = Boolean(error.response?.data?.newEmail);
+      if (!refused) {
+        console.error("Failed to request an email change:", error);
+      }
+      // A toast, not an error on the field: the form is in a dialog, which
+      // is closed again once the page has loaded.
+      setFlash(
+        {
+          type: "toast",
+          message: refused
+            ? "This email address cannot be used."
+            : "We could not send the confirmation link. Try again in a moment.",
+        },
+        cookies,
+      );
+      return fail(400, { emailForm: form });
+    }
     setFlash(
       {
         type: "toast",

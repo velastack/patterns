@@ -20,7 +20,7 @@
 		}
 	);
 
-	const { form: formData } = form;
+	const { form: formData, message } = form;
 </script>
 
 <div class="h-full flex flex-col items-center justify-center gap-6 p-6 md:p-10">
@@ -90,6 +90,12 @@
 									</Form.Control>
 									<Form.FieldErrors class="contents text-destructive" />
 								</Form.Field>
+
+								{#if $message && $message.type === 'error'}
+									<div class="text-destructive text-sm font-medium">
+										{$message.text}
+									</div>
+								{/if}
 
 								<Button type="submit" class="w-full">Reset password</Button>
 							</div>

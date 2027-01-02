@@ -48,6 +48,12 @@
                   {/each}
                 </div>
 
+                {#if confirmEmailChangeForm.result?.message}
+                  <div class="text-destructive text-sm font-medium">
+                    {confirmEmailChangeForm.result.message}
+                  </div>
+                {/if}
+
                 <Button type="submit" class="w-full">Confirm email change</Button>
               </div>
             </div>

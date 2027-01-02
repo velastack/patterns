@@ -78,6 +78,12 @@
                   {/each}
                 </div>
 
+                {#if confirmResetForm.result?.message}
+                  <div class="text-destructive text-sm font-medium">
+                    {confirmResetForm.result.message}
+                  </div>
+                {/if}
+
                 <Button type="submit" class="w-full">Reset password</Button>
               </div>
             </div>
